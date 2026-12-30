@@ -103,7 +103,8 @@ func checkImports(t *testing.T, name string) {
 var projectImports = map[string][]string{
 	"app":        {"quake"},
 	"browser":    {"quake"},
-	"demo":       {"quake"},
+	"demo":       {"demoinfo", "quake"},
+	"demoinfo":   {"quake"},
 	"hub":        {"quake", "qwurl"},
 	"launcher":   {"qwurl"},
 	"tui":        {"app", "browser", "quake", "tui/keys", "tui/render"},
@@ -133,6 +134,9 @@ func allowedImport(pkg, dep string) bool {
 		return pkg == "tui/render"
 	case "golang.org/x/sys/unix":
 		return pkg == "launcher"
+	}
+	if strings.HasPrefix(dep, "github.com/osm/quake/") {
+		return pkg == "demoinfo"
 	}
 	return !strings.Contains(root, ".")
 }

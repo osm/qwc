@@ -130,9 +130,9 @@ func archiveName(s string) string {
 		case 0x1d, 0x1f, 0x9d, 0x9f:
 			return ' '
 		}
-		if r == 0 || r == 128 || isQuakeDot(r) {
+		if r == 0 || r == 128 || quake.IsDot(r) {
 			return '•'
 		}
-		return quakeGlyph(r)
+		return quake.Glyph(r)
 	}, s))
 }

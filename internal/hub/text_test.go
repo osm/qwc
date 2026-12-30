@@ -3,6 +3,8 @@ package hub
 import (
 	"strings"
 	"testing"
+
+	"github.com/osm/qwc/internal/quake"
 )
 
 func TestServerQuakeText(t *testing.T) {
@@ -56,7 +58,7 @@ func TestServerQuakeText(t *testing.T) {
 
 func TestQuakeGlyphs(t *testing.T) {
 	for r := rune(' '); r <= '~'; r++ {
-		if quakeGlyph(r) != r || quakeGlyph(r|128) != r {
+		if quake.Glyph(r) != r || quake.Glyph(r|128) != r {
 			t.Errorf(
 				"plain and colored glyphs should both read %q",
 				r,

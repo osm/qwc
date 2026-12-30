@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/url"
+	"strings"
 
 	"github.com/osm/qwc/internal/quake"
 	"github.com/osm/qwc/internal/qwurl"
@@ -47,6 +48,12 @@ func (t quakeText) text() string {
 		return name
 	}
 	return decodeQuakeText(t.Unicode)
+}
+
+// Hub encodes each Quake font byte as a Unicode code point. Decode
+// before removing controls, which include digits.
+func decodeQuakeText(s string) string {
+	return strings.TrimSpace(strings.Map(quake.Glyph, s))
 }
 
 func (c *Client) Servers(
