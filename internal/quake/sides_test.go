@@ -130,3 +130,22 @@ func TestSidesPreserveNameAndScore(t *testing.T) {
 		t.Fatalf("two players without teams: %v", got)
 	}
 }
+
+func TestTeamColorFallback(t *testing.T) {
+	yellow := Colors{Top: 12, Bottom: 4, Set: true}
+	blue := Colors{Top: 13, Bottom: 0, Set: true}
+	m := Match{Players: []Player{
+		{Team: "A", Frags: -3, Colors: yellow},
+		{Team: "B", Frags: 10, Colors: blue},
+		{Team: "A", Frags: -1, Colors: blue},
+		{Team: "A", Frags: 5},
+	}}
+	m.AddTeam(Team{Name: "A"})
+	m.AddTeam(Team{Name: "B", Colors: yellow})
+	if m.TeamColors(m.Players[0]) != blue || m.Players[0].Colors != yellow {
+		t.Fatal("expected team and player colors to stay distinct")
+	}
+	if m.TeamColors(m.Players[1]) != yellow {
+		t.Fatal("a reported team color takes precedence")
+	}
+}

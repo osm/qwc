@@ -212,13 +212,14 @@ func TestGames(t *testing.T) {
       "timestamp": "2026-03-02T10:20:00+00:00",
       "mode": "2on2",
       "map": "dm4",
-      "teams": [{"name": "red", "frags": 70}],
+      "teams": [{"name": "red", "frags": 70, "color": [4, 4]}],
       "players": [
         {
           "name": "Ada",
           "team": "red",
           "frags": 20,
           "ping": 12,
+          "color": [12, 4],
           "is_bot": false
         }
       ],
@@ -253,10 +254,14 @@ func TestGames(t *testing.T) {
 	}
 
 	g := games[0]
+	shirt := quake.Colors{Top: 12, Bottom: 4, Set: true}
+	team := quake.Colors{Top: 4, Bottom: 4, Set: true}
 	if g.ID != 42 ||
 		!g.Time.Equal(time.Date(2026, 3, 2, 10, 20, 0, 0, time.UTC)) ||
 		g.Server != "Match server" ||
 		g.Teams[0].Frags != 70 ||
+		g.Teams[0].Colors != team ||
+		g.Players[0].Colors != shirt ||
 		g.Players[0].Team != "red" {
 		t.Errorf("game = %+v", g)
 	}
@@ -391,5 +396,45 @@ func TestCancellation(t *testing.T) {
 	_, err := c.Servers(ctx, false)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestLiveColors(t *testing.T) {
+	const data = `[{
+		"players": [
+			{"team":{"ascii":"gg"},"top_color":12,"bottom_color":4},
+			{"team":{"ascii":"xx"},"top_color":0,"bottom_color":16,
+			 "frags":4},
+			{"team":{"ascii":"xx"},"bottom_color":11,"frags":5},
+			{"top_color":-1,"bottom_color":17},
+			{"top_color":null}
+		],
+		"teams": [
+			{"name":{"ascii":"gg"},"top_color":13,"bottom_color":2},
+			{"name":{"ascii":"xx"}}
+		]
+	}]`
+	c := fixture(200, data, nil)
+	servers, err := c.Servers(t.Context(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := servers[0]
+	for i, want := range []quake.Colors{
+		{Top: 12, Bottom: 4, Set: true},
+		{Top: 0, Bottom: 16, Set: true},
+		{Top: 11, Bottom: 11, Set: true},
+		{}, {},
+	} {
+		if got := s.Players[i].Colors; got != want {
+			t.Errorf("player %d colors %v, want %v", i, got, want)
+		}
+	}
+	blue := quake.Colors{Top: 13, Bottom: 2, Set: true}
+	if s.TeamColors(s.Players[0]) != blue {
+		t.Error("team labels should use the reported team colors")
+	}
+	if s.Teams[1].Colors != s.Players[2].Colors {
+		t.Error("missing team colors should follow the leading player")
 	}
 }

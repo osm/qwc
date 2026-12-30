@@ -23,10 +23,12 @@ type gameRecord struct {
 	Teams  []struct {
 		Name  string
 		Frags int
+		Color gameColors
 	} `json:"teams"`
 	Players []struct {
 		Name, Team  string
 		Frags, Ping int
+		Color       gameColors
 		Bot         bool `json:"is_bot"`
 	} `json:"players"`
 }
@@ -153,14 +155,15 @@ func (r gameRecord) game() quake.Game {
 		g.Players = append(g.Players, quake.Player{
 			Name: clean(p.Name), Team: clean(p.Team),
 			Frags: p.Frags, Ping: p.Ping, Bot: p.Bot,
+			Colors: p.Color.colors(),
 		})
 	}
 
 	for _, t := range r.Teams {
-		g.Teams = append(
-			g.Teams,
-			quake.Team{Name: clean(t.Name), Frags: t.Frags},
-		)
+		g.AddTeam(quake.Team{
+			Name: clean(t.Name), Frags: t.Frags,
+			Colors: t.Color.colors(),
+		})
 	}
 
 	if demoHashPattern.MatchString(r.Demo) {

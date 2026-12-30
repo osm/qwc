@@ -1,4 +1,5 @@
-// Package quake describes the common data behind live and recorded matches.
+// Package quake shares match rules between live and recorded games so
+// both views interpret the same player and team data consistently.
 package quake
 
 import (
@@ -8,21 +9,29 @@ import (
 	"time"
 )
 
+// Colors holds Quake shirt and pants indices. Zero is a valid color.
+type Colors struct {
+	Top, Bottom int
+	Set         bool
+}
+
 type Player struct {
 	Name, Team  string
 	Frags, Ping int
 	Bot         bool
+	Colors      Colors
 }
 
-// ActivePlayer ties a player to the server they are currently on.
+// ActivePlayer includes the server because names can repeat across servers.
 type ActivePlayer struct {
 	Player
 	Server *Server
 }
 
 type Team struct {
-	Name  string
-	Frags int
+	Name   string
+	Frags  int
+	Colors Colors
 }
 
 type Match struct {
@@ -33,7 +42,6 @@ type Match struct {
 
 type Server struct {
 	Match
-	// A mod can override the mode displayed by the server.
 	PlayerMode            string
 	Name, Address, Status string
 	Capacity              int
@@ -50,13 +58,14 @@ type Game struct {
 	DemoHash string
 }
 
-// GameCursor identifies the last row in timestamp and ID order.
+// GameCursor needs both fields because games can start at the same time.
 type GameCursor struct {
 	Time time.Time
 	ID   int64
 }
 
-// GameFilter applies to the whole archive, before pagination.
+// GameFilter belongs on the request so a search can find games on pages
+// the user has yet to load.
 type GameFilter struct {
 	Players, Teams         []string
 	Map, Mode, Server, Tag string
@@ -64,7 +73,7 @@ type GameFilter struct {
 	Before                 *GameCursor
 }
 
-// NormalizeMode groups aliases for the same player format.
+// NormalizeMode groups duels under 1on1 regardless of the server spelling.
 func NormalizeMode(mode string) string {
 	mode = strings.ToLower(mode)
 	switch mode {
@@ -84,8 +93,8 @@ func (m Match) HasBots() bool {
 	)
 }
 
-// RankedPlayers preserves the feed order for tied players and leaves the
-// original roster intact for the team columns in the match list.
+// RankedPlayers sorts a copy because the match list uses feed order.
+// A stable sort keeps tied players in that order on the scoreboard too.
 func (m Match) RankedPlayers() []Player {
 	players := slices.Clone(m.Players)
 	slices.SortStableFunc(players, func(a, b Player) int {
@@ -94,7 +103,8 @@ func (m Match) RankedPlayers() []Player {
 	return players
 }
 
-// PlayerFormat uses the display mode when player_mode is missing.
+// PlayerFormat prefers player_mode because the displayed mode can name
+// a mod like midair without saying whether the game is a duel.
 func (s Server) PlayerFormat() string {
 	return NormalizeMode(cmp.Or(s.PlayerMode, s.Mode))
 }

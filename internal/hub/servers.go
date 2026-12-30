@@ -30,11 +30,13 @@ type serverRecord struct {
 		URL string `json:"url"`
 	} `json:"qtv_stream"`
 	Players []struct {
+		colorRecord
 		Name, Team  quakeText
 		Frags, Ping int
 		Bot         *struct{}
 	} `json:"players"`
 	Teams []struct {
+		colorRecord
 		Name  quakeText
 		Frags int
 	} `json:"teams"`
@@ -94,14 +96,14 @@ func (r serverRecord) match(playerMode string) quake.Match {
 		m.Players = append(m.Players, quake.Player{
 			Name: p.Name.text(), Team: p.Team.text(),
 			Frags: p.Frags, Ping: p.Ping, Bot: p.Bot != nil,
+			Colors: p.colors(),
 		})
 	}
 
 	for _, t := range r.Teams {
-		m.Teams = append(
-			m.Teams,
-			quake.Team{Name: t.Name.text(), Frags: t.Frags},
-		)
+		m.AddTeam(quake.Team{
+			Name: t.Name.text(), Frags: t.Frags, Colors: t.colors(),
+		})
 	}
 
 	return m
