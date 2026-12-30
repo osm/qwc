@@ -1,4 +1,4 @@
-// Package demo manages verified local copies of Hub demos.
+// Package demo manages Hub downloads and the local recording library.
 package demo
 
 import (
