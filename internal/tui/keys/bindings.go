@@ -55,8 +55,8 @@ var (
 	WebQTV      = bind("w")
 
 	// Demos
-	PreviousMode = bind("<", "left")
-	NextMode     = bind(">", "right")
+	PreviousMode = bind("<")
+	NextMode     = bind(">")
 	Download     = bind("d")
 	PlayDemo     = bind("o")
 	ShowStats    = bind("enter")
@@ -91,6 +91,8 @@ var (
 	// Navigation
 	Up       = bind("up", "k")
 	Down     = bind("down", "j")
+	Left     = bind("left")
+	Right    = bind("right")
 	PageUp   = bind("pgup", "ctrl+u")
 	PageDown = bind("pgdown", "ctrl+d")
 	First    = bind("home", "g")
@@ -103,7 +105,8 @@ var (
 		Search, ClearSearch, Copy,
 	}
 	roster = group{RosterUp, RosterDown, RosterPageUp, RosterPageDown}
-	watch  = group{Spectate, WatchQTV, WebQTV}
+	grid   = group{Left, Right}
+	live   = group{Spectate, WatchQTV, WebQTV}
 	scroll = group{Up, Down, PageUp, PageDown}
 	jumps  = group{First, Last}
 	editor = group{
@@ -118,11 +121,13 @@ var (
 // Lookup stops at the first match. In stats, player selection must come
 // before scrolling so the arrows switch players while j and k scroll.
 var scopes = [...][]group{
-	ServerList: {{ToggleEmpty}, watch, list, roster, scroll, jumps, common},
-	PlayerList: {watch, list, scroll, jumps, common},
+	ServerList: {
+		{ToggleEmpty}, live, list, grid, roster, scroll, jumps, common,
+	},
+	PlayerList: {live, list, scroll, jumps, common},
 	DemoList: {
 		{Download, PlayDemo, ShowStats, PreviousMode, NextMode},
-		list, roster, scroll, common,
+		list, grid, roster, scroll, common,
 	},
 	Stats: {
 		{PreviousPlayer, NextPlayer, Back}, scroll, jumps, common,

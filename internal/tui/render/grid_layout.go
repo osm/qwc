@@ -73,6 +73,16 @@ func (v List) measureGrid(width, height int) Layout {
 	}
 }
 
+// ArrowStep never wraps to a different row. The next row may still
+// need to be fetched, so the caller checks the end of the list.
+func (l Layout) ArrowStep(cursor, dx, dy int) int {
+	cols := max(1, l.columns)
+	if col := cursor%cols + dx; col < 0 || col >= cols {
+		return 0
+	}
+	return dy*cols + dx
+}
+
 // A page of duels may be followed by a single large FFA. Limit the
 // jump so the first unseen row remains on screen in either direction.
 func (l Layout) PageStep(cursor, direction int) int {

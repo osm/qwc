@@ -90,7 +90,7 @@ func TestShutdownStopsTimers(t *testing.T) {
 
 func TestPendingSearchBlocksStaleActions(t *testing.T) {
 	m := newDownloadModel(t)
-	load := keyCommand(m, tea.KeyRight)
+	load := keyCommand(m, '>')
 	for _, key := range []rune{'d', 'o', 'c', tea.KeyEnter} {
 		if keyCommand(m, key) != nil ||
 			m.inStats() || m.transfer != nil {

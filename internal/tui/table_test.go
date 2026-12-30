@@ -115,7 +115,7 @@ func TestCardControls(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 12})
 		for _, key := range []rune{'1', '3'} {
 			press(m, key)
-			press(m, tea.KeyRight)
+			press(m, '>')
 			checkCardControls(t, m, key)
 
 			if key == '1' {

@@ -12,6 +12,67 @@ import (
 	"github.com/osm/qwc/internal/quake"
 )
 
+func TestGridArrows(t *testing.T) {
+	m, src := newTestModel(t)
+	src.totalGames = 5
+	for i := 2; i < 5; i++ {
+		s := src.servers[0]
+		s.Name, s.Address = fmt.Sprint(i), fmt.Sprintf("host:%d", i)
+		src.servers = append(src.servers, s)
+	}
+	press(m, 'r')
+	m.Update(tea.WindowSizeMsg{Width: 105, Height: 14})
+	for _, tab := range "13" {
+		press(m, tab)
+		m.moveTo(0)
+		for _, step := range []struct {
+			key  rune
+			want int
+		}{
+			{tea.KeyLeft, 0}, {tea.KeyRight, 1},
+			{tea.KeyUp, 1}, {tea.KeyRight, 1},
+			{tea.KeyDown, 3}, {tea.KeyDown, 3},
+			{tea.KeyLeft, 2}, {tea.KeyLeft, 2},
+			{tea.KeyDown, 4}, {tea.KeyRight, 4},
+			{tea.KeyUp, 2}, {tea.KeyRight, 3},
+			{tea.KeyUp, 1}, {tea.KeyLeft, 0},
+		} {
+			press(m, step.key)
+			if got := m.position(); got != step.want {
+				t.Fatalf("tab %c, %s: got %d, want %d",
+					tab, keyPress(step.key), got, step.want)
+			}
+		}
+	}
+	if src.gameCalls != 1 {
+		t.Fatal("an arrow changed the demo mode")
+	}
+}
+
+func TestGridArrowsDuringFetch(t *testing.T) {
+	m, src := newTestModel(t)
+	src.totalGames = browser.PageSize + 10
+	press(m, '3')
+	start := browser.PageSize - 1
+	m.moveTo(start)
+	for _, k := range []rune{tea.KeyLeft, tea.KeyRight} {
+		if keyCommand(m, k) != nil || m.position() != start {
+			t.Fatal("expected no action in a single column")
+		}
+	}
+	m.Update(tea.WindowSizeMsg{Width: 105, Height: 24})
+	fetch := keyCommand(m, tea.KeyDown)
+	if fetch == nil || m.position() != start {
+		t.Fatal("Down should wait for the next row")
+	}
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	press(m, tea.KeyRight)
+	m.Update(fetch())
+	if m.position() != start+3+1 {
+		t.Fatal("queued Down and Right should use the resized grid")
+	}
+}
+
 func TestDemoGrid(t *testing.T) {
 	m, src := newTestModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 105, Height: 29})
@@ -44,7 +105,7 @@ func TestDemoGrid(t *testing.T) {
 		t.Fatal("cards should rank players without changing feed order")
 	}
 
-	press(m, 'j')
+	press(m, tea.KeyRight)
 	view = ansi.Strip(m.View().Content)
 	if first() != nil || src.statsCalls != 1 ||
 		strings.Contains(view, "Eff") ||
@@ -66,9 +127,9 @@ func TestDemoGrid(t *testing.T) {
 	if m.demos.cursor != 1 || m.demos.top != 0 {
 		t.Fatal("page up missed the original match")
 	}
-	press(m, tea.KeyLeft)
+	press(m, '<')
 	if m.demos.archive.Mode != "2on2" || m.layout().Rows != 6 {
-		t.Fatal("left should still select the previous mode")
+		t.Fatal("< should select the previous mode")
 	}
 }
 
@@ -101,7 +162,7 @@ func TestDemoGridPreviewsNextRow(t *testing.T) {
 	if m.demos.cursor != 2 || !strings.Contains(previewText(m), "Last2") {
 		t.Fatal("page down should expand the first preview")
 	}
-	press(m, tea.KeyDown)
+	press(m, tea.KeyRight)
 	if !strings.Contains(previewText(m), "Last3") {
 		t.Fatal("the second preview should also have a full roster")
 	}
@@ -165,7 +226,7 @@ func TestServerGrid(t *testing.T) {
 
 	var opened string
 	m.openURL = captureLink(&opened)
-	press(m, tea.KeyDown)
+	press(m, tea.KeyRight)
 	view = ansi.Strip(m.View().Content)
 	if strings.Contains(view, "(red vs.") ||
 		strings.Count(view, server) != 1 {

@@ -30,7 +30,7 @@ func TestQuickModes(t *testing.T) {
 	m.Update(m.search("map:dm4")())
 	for _, mode := range []string{"1on1", "2on2", "4on4"} {
 		press(m, tea.KeyDown)
-		press(m, tea.KeyRight)
+		press(m, '>')
 		g := m.demos.archive.Games[0]
 		if g.Mode != mode || g.Map != "dm4" || m.demos.cursor != 0 {
 			t.Errorf(
@@ -40,7 +40,7 @@ func TestQuickModes(t *testing.T) {
 		}
 	}
 
-	press(m, tea.KeyLeft)
+	press(m, '<')
 	press(m, '1')
 	press(m, '3')
 	press(m, 'r')
@@ -164,8 +164,8 @@ func TestStaleScrollAndModeResponses(t *testing.T) {
 	m, _ := newTestModel(t)
 	press(m, '3')
 	fetch := scrollToBatchEnd(t, m)
-	_, first := m.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
-	press(m, tea.KeyLeft)
+	first := keyCommand(m, '<')
+	press(m, '<')
 
 	m.Update(first())
 	m.Update(fetch())

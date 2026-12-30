@@ -151,6 +151,14 @@ func checkScreens(
 
 func TestModifiedKeys(t *testing.T) {
 	checkScreens(
+		t, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModCtrl},
+		nil, nil, nil, nil,
+	)
+	checkScreens(
+		t, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift},
+		PreviousTab, PreviousTab, nil, nil,
+	)
+	checkScreens(
 		t, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}, ForceQuit,
 		ForceQuit, ForceQuit, ForceQuit,
 	)

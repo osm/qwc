@@ -41,12 +41,16 @@ func (d *demoList) movePlayer(delta, rows int) {
 	r.top = max(0, min(r.top, cursor, len(r.ranked)-rows), cursor-rows+1)
 }
 
-// Measure a queued page jump when it runs. The terminal may have been
-// resized while we were loading the next batch.
-type demoMove struct {
-	rows int
-	page bool
-}
+// Measure queued moves when they run. A resize during a fetch can
+// change both the number of columns and the page size.
+type demoMove int
+
+const (
+	demoDown demoMove = iota
+	demoRight
+	demoPageDown
+	demoWheelDown
+)
 
 func (m *Model) activeDemo() *quake.Game {
 	if m.active != demosTab || len(m.demos.archive.Games) == 0 {
@@ -139,8 +143,11 @@ func (m *Model) scrollDemos(move demoMove) tea.Cmd {
 	if d.pending == nil {
 		d.pendingMoves = nil
 	}
+	before := d.cursor
 	if len(d.pendingMoves) > 0 || !m.advanceDemo(move) {
 		d.pendingMoves = append(d.pendingMoves, move)
+	} else if d.cursor == before {
+		return nil
 	}
 	return m.prefetchDemos()
 }
@@ -149,16 +156,30 @@ func (m *Model) scrollDemos(move demoMove) tea.Cmd {
 // without making the user press the key again.
 func (m *Model) advanceDemo(move demoMove) bool {
 	d := &m.demos
-	step, needed := move.rows, move.rows
-	if move.page {
-		// A partial batch can make the next page look shorter.
-		layout := m.layout()
-		needed = layout.Rows
-		step = layout.PageStep(d.cursor, 1)
+	layout := m.layout()
+	var step int
+	switch move {
+	case demoDown:
+		step = layout.ArrowStep(d.cursor, 0, 1)
+	case demoRight:
+		step = layout.ArrowStep(d.cursor, 1, 0)
+	case demoPageDown:
+		step = layout.Rows
+	case demoWheelDown:
+		step = wheelStep
+	}
+	if step == 0 {
+		return true
 	}
 	replacing := d.pending != nil && d.pending.before == nil
-	if d.cursor+needed >= m.count() && d.archive.Next != nil && !replacing {
+	if d.cursor+step >= m.count() && d.archive.Next != nil && !replacing {
 		return false
+	}
+	if move == demoPageDown {
+		// A partial batch can make the next page look shorter.
+		step = layout.PageStep(d.cursor, 1)
+	} else if move == demoDown && d.cursor+step >= m.count() {
+		return true // No card below us in this column.
 	}
 	m.fitSelection(d.cursor + step)
 	return true

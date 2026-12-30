@@ -174,7 +174,7 @@ func TestModeKeysOnlyAffectDemos(t *testing.T) {
 		t.Fatal("live search should include all formats")
 	}
 	press(m, '3')
-	press(m, tea.KeyRight)
+	press(m, '>')
 	press(m, '1')
 	if m.count() != 2 || m.demos.archive.Mode != "1on1" {
 		t.Fatal("the demo filter affected live search results")
@@ -359,7 +359,7 @@ func TestReopenSearchStartsEmpty(t *testing.T) {
 	for _, tab := range []rune{'1', '3'} {
 		m, _ := newTestModel(t)
 		press(m, tab)
-		press(m, tea.KeyRight)
+		press(m, '>')
 		press(m, '/')
 		send(m, tea.PasteMsg{Content: "ada"})
 		press(m, tea.KeyEnter)

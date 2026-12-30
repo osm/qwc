@@ -2,6 +2,8 @@ package tui
 
 import tea "charm.land/bubbletea/v2"
 
+const wheelStep = 3
+
 func (m *Model) position() int {
 	if m.inStats() {
 		return m.demos.stats.scroll
@@ -65,18 +67,30 @@ func (m *Model) fitPlayers(delta, rows int) {
 	}
 }
 
-func (m *Model) forward(rows int) tea.Cmd {
-	if m.active != demosTab || m.inStats() {
-		m.moveSelection(rows)
+func (m *Model) arrow(dx, dy int) tea.Cmd {
+	if m.inStats() {
+		m.moveSelection(dy)
 		return nil
 	}
-
-	return m.scrollDemos(demoMove{rows: rows})
+	if m.active == demosTab {
+		if dx > 0 {
+			return m.scrollDemos(demoRight)
+		}
+		if dy > 0 {
+			return m.scrollDemos(demoDown)
+		}
+	}
+	cursor := m.position()
+	next := cursor + m.layout().ArrowStep(cursor, dx, dy)
+	if next >= 0 && next < m.count() && next != cursor {
+		m.moveTo(next)
+	}
+	return nil
 }
 
 func (m *Model) pageDown() tea.Cmd {
 	if m.active == demosTab && !m.inStats() {
-		return m.scrollDemos(demoMove{page: true})
+		return m.scrollDemos(demoPageDown)
 	}
 
 	m.moveSelection(m.pageStep(1))
@@ -99,9 +113,12 @@ func (m *Model) wheel(msg tea.MouseWheelMsg) tea.Cmd {
 	m.banner = nil
 	switch msg.Button {
 	case tea.MouseWheelUp:
-		m.moveSelection(-3)
+		m.moveSelection(-wheelStep)
 	case tea.MouseWheelDown:
-		return m.forward(3)
+		if m.active == demosTab && !m.inStats() {
+			return m.scrollDemos(demoWheelDown)
+		}
+		m.moveSelection(wheelStep)
 	}
 	return nil
 }
