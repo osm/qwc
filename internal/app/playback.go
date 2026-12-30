@@ -52,3 +52,14 @@ func (p *Playback) PrepareLink(
 	send := p.reserve(ctx, open)
 	return func() error { return send(link) }
 }
+
+// PrepareLocal orders local playback with Hub downloads and live links.
+func (p *Playback) PrepareLocal(
+	ctx context.Context, demos Demos, path string,
+) func() error {
+	if demos.launch == nil {
+		return func() error { return ErrUnavailable }
+	}
+	send := p.reserve(ctx, demos.play)
+	return func() error { return send(path) }
+}

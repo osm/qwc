@@ -41,6 +41,29 @@ func TestNewLinkCancelsBusyHandler(t *testing.T) {
 
 func acceptLink(context.Context, string) error { return nil }
 
+func TestLocalPlaybackSupersedesHubDemo(t *testing.T) {
+	var playback Playback
+	var played string
+	d := NewDemos(func(context.Context, quake.Game) (string, error) {
+		return "saved.mvd.gz", nil
+	}, func(path string) error {
+		played = path
+		return nil
+	})
+	transfer, err := playback.PrepareDemo(t.Context(), d, game, Play)
+	if err != nil {
+		t.Fatal(err)
+	}
+	play := playback.PrepareLocal(t.Context(), d, "local.qwd")
+	if err := play(); err != nil {
+		t.Fatal(err)
+	}
+	got := transfer.Run()
+	if got.Outcome != Saved || played != "local.qwd" {
+		t.Fatalf("transfer = %+v, played %q", got, played)
+	}
+}
+
 func TestServerRequestDuringSave(t *testing.T) {
 	var playback Playback
 	save := func(ctx context.Context, _ quake.Game) (string, error) {

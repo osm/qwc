@@ -6,12 +6,17 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode"
+
+	"github.com/osm/qwc/internal/quake"
 )
 
 func (l Launcher) PlayDemo(path string) error {
-	if !filepath.IsAbs(path) || !strings.HasSuffix(path, ".mvd.gz") ||
-		strings.ContainsAny(path, "\";$\r\n\x00") ||
-		splitsCommand(filepath.Base(path)) {
+	if quake.DemoFormat(path) == "" {
+		return fmt.Errorf("unsupported demo format")
+	}
+	if !filepath.IsAbs(path) || strings.ContainsAny(path, "\";$") ||
+		strings.IndexFunc(path, unicode.IsControl) >= 0 {
 		return fmt.Errorf("invalid local demo path")
 	}
 
@@ -22,6 +27,9 @@ func (l Launcher) PlayDemo(path string) error {
 
 	if l.Client == "" {
 		l.Client = "ezquake"
+	}
+	if splitsCommand(filepath.Base(path)) {
+		return fmt.Errorf("start ezQuake first for this filename")
 	}
 	if splitsCommand(path) {
 		return l.playFromDirectory(path)
@@ -42,7 +50,7 @@ func splitsCommand(path string) bool {
 }
 
 // Pass the directory as the first inherited file (fd 3). The client can
-// open the original .mvd.gz without a temporary link or a second copy.
+// open the original recording without a temporary link or a second copy.
 func (l Launcher) playFromDirectory(path string) error {
 	if runtime.GOOS != "linux" {
 		return fmt.Errorf("ezQuake cannot parse this demo directory")

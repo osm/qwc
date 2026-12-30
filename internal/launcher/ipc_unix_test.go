@@ -33,6 +33,16 @@ func TestRunningClient(t *testing.T) {
 	}
 	checkCommand(t, fd, "playdemo \""+compressed+"\"\n\x00")
 
+	for _, path := range []string{
+		"/demos/a.mvd", "/demos/b.QWD", "/demos/c.dem.gz",
+		"/demos/game - dm3.qwz",
+	} {
+		if err := l.PlayDemo(path); err != nil {
+			t.Fatal(err)
+		}
+		checkCommand(t, fd, "playdemo \""+path+"\"\n\x00")
+	}
+
 	for _, target := range []string{
 		"qw://1@relay.example:28000/qtvplay",
 		"qw://arena.example:27500/spectate",
@@ -44,7 +54,7 @@ func TestRunningClient(t *testing.T) {
 	}
 
 	for _, path := range []string{
-		"relative.mvd.gz", "/tmp/demo.mvd", "/tmp/bad;cmd.mvd.gz",
+		"relative.mvd.gz", "/tmp/demo.zip", "/tmp/bad;cmd.mvd.gz",
 		"/tmp/bad\ncmd.mvd.gz",
 		"/tmp/" + strings.Repeat("x", 1024) + ".mvd.gz",
 	} {

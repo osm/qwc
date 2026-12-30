@@ -106,7 +106,7 @@ var projectImports = map[string][]string{
 	"demo":       {"demoinfo", "quake"},
 	"demoinfo":   {"quake"},
 	"hub":        {"quake", "qwurl"},
-	"launcher":   {"qwurl"},
+	"launcher":   {"quake", "qwurl"},
 	"tui":        {"app", "browser", "quake", "tui/keys", "tui/render"},
 	"tui/keys":   {"config"},
 	"tui/render": {"quake"},

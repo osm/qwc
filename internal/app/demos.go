@@ -56,6 +56,10 @@ func NewDemos(
 	return Demos{save: save, launch: launch}
 }
 
+func (d Demos) play(_ context.Context, path string) error {
+	return d.launch(path)
+}
+
 // PrepareDemo snapshots the request before it is queued. A transfer can be
 // cancelled even if its worker has not started yet.
 func (p *Playback) PrepareDemo(
@@ -70,11 +74,7 @@ func (p *Playback) PrepareDemo(
 
 	ctx, cancel := context.WithCancel(parent)
 	if action == Play {
-		launch := d.launch
-		start := func(_ context.Context, path string) error {
-			return launch(path)
-		}
-		d.launch = p.reserve(ctx, start)
+		d.launch = p.reserve(ctx, d.play)
 	}
 
 	return &Transfer{
