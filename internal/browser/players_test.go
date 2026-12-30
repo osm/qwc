@@ -9,11 +9,14 @@ import (
 func TestActivePlayers(t *testing.T) {
 	src := &stubSource{rows: []quake.Server{
 		{Name: "Empty"},
-		{Name: "Arena", Match: quake.Match{
+		{Name: "arena", Address: "host:1", Match: quake.Match{
 			Map: "dm2", Mode: "4on4", Tag: "mix",
 			Players: []quake.Player{
 				{Name: "Zed"}, {Name: "ada", Team: "red"},
 			},
+		}},
+		{Name: "arena", Address: "host:2", Match: quake.Match{
+			Mode: "2on2", Players: []quake.Player{{Name: "Bob"}},
 		}},
 		{Name: "Duel", Match: quake.Match{
 			Mode: "1on1", Players: []quake.Player{{Name: "ada"}},
@@ -28,9 +31,11 @@ func TestActivePlayers(t *testing.T) {
 	}
 
 	rows := snapshot.Players("")
-	if len(rows) != 3 || rows[0].Name != "ada" ||
-		rows[0].Server.Name != "Arena" || rows[1].Name != "ada" ||
-		rows[1].Server.Name != "Duel" || rows[2].Name != "Zed" {
+	if len(rows) != 4 || rows[0].Name != "ada" ||
+		rows[0].Server.Address != "host:1" || rows[1].Name != "Zed" ||
+		rows[1].Server.Address != "host:1" || rows[2].Name != "Bob" ||
+		rows[2].Server.Address != "host:2" || rows[3].Name != "ada" ||
+		rows[3].Server.Name != "Duel" {
 		t.Fatalf("unexpected players: %+v", rows)
 	}
 

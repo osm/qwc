@@ -37,10 +37,13 @@ func matchesPlayer(p quake.ActivePlayer, terms []string) bool {
 }
 
 func comparePlayers(a, b quake.ActivePlayer) int {
+	// Servers can share a name across several ports.
+	left := strings.ToLower(a.Server.Name)
+	right := strings.ToLower(b.Server.Name)
 	return cmp.Or(
-		cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
-		cmp.Compare(a.Server.Name, b.Server.Name),
+		cmp.Compare(left, right),
 		cmp.Compare(a.Server.Address, b.Server.Address),
+		cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
 		cmp.Compare(a.Name, b.Name),
 	)
 }

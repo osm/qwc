@@ -119,8 +119,8 @@ func TestPlayersShowSelectedServer(t *testing.T) {
 		t.Fatal("empty search kept the previous server")
 	}
 	press(m, tea.KeyEsc)
-	if !strings.Contains(viewLine(m, 4), "South") {
-		t.Fatal("clearing search should show Kim's server")
+	if !strings.Contains(viewLine(m, 4), "Fartshaker") {
+		t.Fatal("clearing search should show the first server")
 	}
 }
 
@@ -232,9 +232,10 @@ func TestPlayerScrolling(t *testing.T) {
 		if lines[2] != blank || lines[8] != blank || lines[10] != "" {
 			t.Fatalf("missing spacing at width %d", w)
 		}
-		last := lines[7]
-		if !strings.Contains(last, "> Player39") ||
-			!strings.Contains(last, "North") {
+		if !strings.Contains(lines[6], "Player39") ||
+			!strings.Contains(lines[6], "North") ||
+			!strings.Contains(lines[7], "> Kim") ||
+			!strings.Contains(lines[7], "South") {
 			t.Fatalf("unexpected player or server at width %d", w)
 		}
 	}
@@ -242,7 +243,7 @@ func TestPlayerScrolling(t *testing.T) {
 	want := m.players.cursor - m.layout().Rows
 	press(m, tea.KeyPgUp)
 	if m.players.cursor != want ||
-		!strings.Contains(m.View().Content, "> Player35") {
+		!strings.Contains(m.View().Content, "> Player36") {
 		t.Error("page up should use the directory height")
 	}
 	press(m, tea.KeyHome)
