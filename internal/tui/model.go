@@ -56,14 +56,13 @@ type Model struct {
 	bindings keys.Bindings
 	active   tab
 	focus    focus
+	feed     serverFeed
 	servers  serverList
 	players  playerList
 	demos    demoList
 
-	roster  rosterState
 	editor  searchEditor
 	history [tabCount]searchHistory
-	scroll  int
 }
 
 const (
@@ -91,7 +90,7 @@ func (m *Model) pane(t tab) *pane {
 // Servers and Players share requests, errors and retries.
 func (m *Model) loadState(t tab) *loadState {
 	if t.usesServerFeed() {
-		return &m.servers.loadState
+		return &m.feed.loadState
 	}
 	return &m.demos.loadState
 }
@@ -135,7 +134,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	previous := m.activeDemo()
 	cmd := m.handleMessage(msg)
 	if next := m.activeDemo(); next != previous {
-		cmd = tea.Batch(cmd, m.previewStats(previous, next))
+		cmd = tea.Batch(cmd, m.demoChanged(previous, next))
 	}
 	return m, cmd
 }

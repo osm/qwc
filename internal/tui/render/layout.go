@@ -13,6 +13,10 @@ type DialogLayout struct {
 	padTop                       bool
 }
 
+func (d DialogLayout) ClampScroll(position int) int {
+	return max(0, min(position, d.RowCount-d.VisibleRows))
+}
+
 func TooSmall(width, height int) bool { return width < 44 || height < 12 }
 
 func (v List) Layout(width, height int) Layout {

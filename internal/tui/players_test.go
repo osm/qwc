@@ -15,7 +15,7 @@ import (
 
 func TestPlayersTab(t *testing.T) {
 	m, _ := serverModesModel(t)
-	m.servers.search("north")
+	m.search("north")
 	press(m, tea.KeyTab)
 
 	view := ansi.Strip(m.View().Content)
@@ -40,7 +40,7 @@ func TestPlayersTab(t *testing.T) {
 
 func TestPlayerSearch(t *testing.T) {
 	m, src := serverModesModel(t)
-	m.servers.search("north")
+	m.search("north")
 	calls := src.serverCalls
 
 	press(m, '2')

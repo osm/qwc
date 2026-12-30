@@ -8,7 +8,7 @@ import (
 
 func (m *Model) position() int {
 	if m.inStats() {
-		return m.scroll
+		return m.demos.stats.scroll
 	}
 	return m.pane(m.active).cursor
 }
@@ -18,19 +18,21 @@ func (m *Model) moveSelection(delta int) {
 }
 
 func (m *Model) moveTo(position int) {
-	m.demos.pendingMoves = nil
+	if m.active == demosTab {
+		m.demos.pendingMoves = nil
+	}
 	m.fitSelection(position)
 }
 
-// Resizing the window must not cancel movement into a pending page.
+// A resize can arrive while a page is loading. Going through moveTo
+// here would discard the keystrokes waiting for that page.
 func (m *Model) reflow() {
 	m.fitSelection(m.position())
 }
 
 func (m *Model) fitSelection(position int) {
 	if m.inStats() {
-		d := m.dialogLayout()
-		m.scroll = max(0, min(position, d.RowCount-d.VisibleRows))
+		m.demos.stats.scroll = m.dialogLayout().ClampScroll(position)
 		position = m.demos.cursor
 	}
 
@@ -74,7 +76,6 @@ func (m *Model) movePlayer(delta int) {
 	if !m.canUseSelection() {
 		return
 	}
-	m.demos.pendingMoves = nil
 	m.fitPlayers(delta)
 }
 
@@ -93,18 +94,7 @@ func (m *Model) fitPlayers(delta int) {
 		return
 	}
 
-	r := &m.roster
-	cursor, top := selectRow(r.cursor+delta, r.top, len(r.ranked), rows)
-	if cursor != r.cursor {
-		m.scroll = 0
-	}
-	r.cursor, r.top = cursor, top
-}
-
-func selectRow(position, top, count, rows int) (int, int) {
-	cursor := max(0, min(position, count-1))
-	top = max(0, min(top, cursor, count-rows))
-	return cursor, max(top, cursor-rows+1)
+	m.demos.movePlayer(delta, rows)
 }
 
 func (m *Model) forward(rows int) tea.Cmd {

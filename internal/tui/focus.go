@@ -36,7 +36,7 @@ func (m *Model) switchTab(next tab) tea.Cmd {
 		!m.active.usesServerFeed()
 	m.active, m.focus = next, listFocus
 	if next == playersTab {
-		m.players.refreshRows(m.servers.data)
+		m.players.refreshRows(m.feed.data)
 	}
 	m.moveSelection(0)
 
@@ -58,7 +58,7 @@ func cycleMode(modes []string, mode string, step int) string {
 func (m *Model) changeMode(step int) tea.Cmd {
 	if m.active == serverTab {
 		m.servers.mode = cycleMode(serverModes, m.servers.mode, step)
-		m.servers.refreshRows()
+		m.servers.refreshRows(m.feed.data)
 		m.moveSelection(0)
 		return nil
 	}

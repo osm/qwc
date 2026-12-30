@@ -42,9 +42,9 @@ func (m *Model) search(query string) tea.Cmd {
 
 	m.focus = listFocus
 	if m.active == playersTab {
-		m.players.search(m.servers.data, query)
+		m.players.search(m.feed.data, query)
 	} else {
-		m.servers.search(query)
+		m.servers.search(m.feed.data, query)
 	}
 	return nil
 }

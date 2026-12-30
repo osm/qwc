@@ -50,7 +50,7 @@ func (d dialog) topBorder() string {
 }
 
 func (d dialog) render(width, height, scroll int, banner string) string {
-	scroll = max(0, min(scroll, len(d.rows)-d.VisibleRows))
+	scroll = d.ClampScroll(scroll)
 	end := min(len(d.rows), scroll+d.VisibleRows)
 	position, spacer := d.scrollPosition(scroll, end)
 

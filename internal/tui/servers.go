@@ -9,11 +9,14 @@ import (
 	"github.com/osm/qwc/internal/quake"
 )
 
+type serverFeed struct {
+	loadState
+	data browser.ServerSnapshot
+}
+
 type serverList struct {
 	pane
-	loadState
 	serverRoster
-	data        browser.ServerSnapshot
 	rows        []quake.Server
 	query, mode string
 }
@@ -43,17 +46,17 @@ func (m *Model) serverAt(cursor int) *quake.Server {
 }
 
 func (m *Model) updateServers(data browser.ServerSnapshot) {
-	m.servers.data = data
-	m.servers.refreshRows()
+	m.feed.data = data
+	m.servers.refreshRows(data)
 	if m.active == playersTab {
 		m.players.refreshRows(data)
 	}
 }
 
 // Reconcile the selection by address after a refresh or mode change.
-func (l *serverList) refreshRows() {
+func (l *serverList) refreshRows(data browser.ServerSnapshot) {
 	old := l.rows
-	l.rows = l.data.Rows(l.query, l.mode)
+	l.rows = data.Rows(l.query, l.mode)
 
 	cursor := -1
 	if len(old) != 0 {
@@ -78,17 +81,17 @@ func (l *serverList) selectServer(cursor int) {
 	}
 }
 
-func (l *serverList) search(query string) {
+func (l *serverList) search(data browser.ServerSnapshot, query string) {
 	l.query = query
-	l.rows = l.data.Rows(query, l.mode)
+	l.rows = data.Rows(query, l.mode)
 	l.top, l.playerTop = 0, 0
 	l.selectServer(0)
 }
 
 func (m *Model) toggleEmpty() tea.Cmd {
-	includeEmpty := m.servers.data.IncludeEmpty
-	if m.servers.pending != nil {
-		includeEmpty = m.servers.pending.includeEmpty
+	includeEmpty := m.feed.data.IncludeEmpty
+	if m.feed.pending != nil {
+		includeEmpty = m.feed.pending.includeEmpty
 	}
 	return m.load(request{tab: serverTab, includeEmpty: !includeEmpty})
 }

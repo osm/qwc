@@ -281,8 +281,8 @@ func TestRefreshAndErrors(t *testing.T) {
 
 	s.err = nil
 	press(m, 'e')
-	if m.count() != 3 || m.servers.err != nil ||
-		!m.servers.data.IncludeEmpty {
+	if m.count() != 3 || m.feed.err != nil ||
+		!m.feed.data.IncludeEmpty {
 		t.Error("empty toggle or recovery failed")
 	}
 

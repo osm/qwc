@@ -69,7 +69,8 @@ func (m *Model) listContent() render.List {
 		a := m.demos.archive
 		return render.List{
 			Tab: render.Demos, Games: a.Games, Query: a.Query,
-			Mode: a.Mode, Modes: gameModes, Roster: m.roster.view(),
+			Mode: a.Mode, Modes: gameModes,
+			Roster:  m.demos.roster.view(m.demos.stats.report),
 			HasMore: a.Next != nil,
 		}
 	}
@@ -95,10 +96,10 @@ func (r *serverRoster) view() render.Roster {
 	}
 }
 
-func (r *rosterState) view() render.Roster {
+func (r *demoRoster) view(report *reportView) render.Roster {
 	v := render.Roster{Players: r.ranked, Top: r.top, Cursor: r.cursor}
-	if r.report != nil {
-		v.Sheets = r.report.sheets
+	if report != nil {
+		v.Sheets = report.sheets
 	}
 	return v
 }
@@ -134,11 +135,12 @@ func prepareReport(ranked []quake.Player, report *quake.DemoStats) *reportView {
 }
 
 func (m *Model) statsView() render.Stats {
-	g, r := m.gameAtCursor(), &m.roster
+	g, r := m.gameAtCursor(), &m.demos.stats
 	s := render.Stats{
-		Player: r.selected(), Map: g.Map, TeamGame: g.HasTeams(),
-		Actions: m.hint(keys.Back, "close"), Scroll: m.scroll,
+		Player: m.demos.roster.selected(),
+		Map:    g.Map, TeamGame: g.HasTeams(), Scroll: r.scroll,
 	}
+	s.Actions = m.hint(keys.Back, "close")
 	if r.err != nil {
 		s.Actions = m.hint(keys.Refresh, "retry") + "  " + s.Actions
 	}

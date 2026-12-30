@@ -230,11 +230,11 @@ func TestStatsPaging(t *testing.T) {
 	d := m.dialogLayout()
 	press(m, tea.KeyPgDown)
 	want := min(d.VisibleRows, d.RowCount-d.VisibleRows)
-	if m.scroll == 0 || m.scroll != want {
+	if m.demos.stats.scroll == 0 || m.demos.stats.scroll != want {
 		t.Fatal("page down did not scroll the stats dialog")
 	}
 	press(m, tea.KeyPgUp)
-	if m.scroll != 0 || m.demos.cursor != 1 {
+	if m.demos.stats.scroll != 0 || m.demos.cursor != 1 {
 		t.Fatal("paging in stats changed the selected demo")
 	}
 }

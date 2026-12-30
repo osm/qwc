@@ -21,10 +21,10 @@ func TestDialogMeasurements(t *testing.T) {
 			m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
 			d := m.dialogLayout()
 			press(m, tea.KeyEnd)
-			if m.scroll != max(0, d.RowCount-d.VisibleRows) {
+			if m.position() != max(0, d.RowCount-d.VisibleRows) {
 				t.Fatalf(
 					"%s at height %d: unexpected scroll %d",
-					name, height, m.scroll,
+					name, height, m.position(),
 				)
 			}
 		}
@@ -40,7 +40,7 @@ func TestDialogMeasurements(t *testing.T) {
 		src.report = quake.DemoStats{
 			Mode: mode,
 			Players: []quake.PlayerStats{
-				{Player: g.Players[m.roster.cursor]},
+				{Player: m.demos.roster.selected()},
 			},
 		}
 		press(m, 'r')

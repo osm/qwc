@@ -56,10 +56,10 @@ func (m *Model) status() statusBanner {
 	switch {
 	case m.banner != nil:
 		return *m.banner
-	case m.inStats() && m.roster.err != nil:
-		text := "Stats unavailable - " + m.roster.err.Error()
+	case m.inStats() && m.demos.stats.err != nil:
+		text := "Stats unavailable - " + m.demos.stats.err.Error()
 		return statusBanner{text: text, failed: true}
-	case m.inStats() && m.roster.pending != nil:
+	case m.inStats() && m.demos.stats.pending != nil:
 		return statusBanner{text: "Loading player stats..."}
 	case m.cancelling:
 		return statusBanner{text: "Cancelling demo download..."}

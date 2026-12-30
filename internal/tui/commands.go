@@ -67,7 +67,7 @@ func (m *Model) tick() tea.Cmd {
 
 func (m *Model) refreshServers() tea.Cmd {
 	next := m.tick()
-	if m.active.usesServerFeed() && m.servers.pending == nil {
+	if m.active.usesServerFeed() && m.feed.pending == nil {
 		return tea.Batch(next, m.reload())
 	}
 	return next
@@ -91,7 +91,7 @@ func (m *Model) shouldRefreshStats() bool {
 	if !m.inStats() {
 		return false
 	}
-	r := &m.roster
+	r := &m.demos.stats
 	return r.err != nil || r.pending != nil || m.demos.err == nil
 }
 
@@ -115,7 +115,7 @@ func (m *Model) reload() tea.Cmd {
 		return m.load(request{tab: demosTab, search: m.demos.search()})
 	}
 	return m.load(request{
-		tab: serverTab, includeEmpty: m.servers.data.IncludeEmpty,
+		tab: serverTab, includeEmpty: m.feed.data.IncludeEmpty,
 	})
 }
 
@@ -182,7 +182,7 @@ func (m *Model) loaded(msg loadedMsg) tea.Cmd {
 	case msg.req.before != nil:
 		return m.appendDemos(msg.archive)
 	default:
-		m.replaceDemos(msg.archive)
+		m.demos.replace(msg.archive)
 	}
 
 	if p == m.loadState(m.active) && m.count() > 0 {

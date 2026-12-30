@@ -115,7 +115,7 @@ func TestCompactStatsScrolling(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
 	shift(m, tea.KeyDown)
 	shift(m, tea.KeyDown)
-	if m.roster.top != 2 ||
+	if m.demos.roster.top != 2 ||
 		!strings.Contains(ansi.Strip(m.View().Content), "> Jo") {
 		t.Fatal("last player not visible")
 	}
@@ -134,11 +134,12 @@ func TestCompactStatsScrolling(t *testing.T) {
 	checkStatsSummary(t, m, "Team blue Frags 5")
 
 	press(m, tea.KeyEnter)
-	if m.inStats() || m.roster.cursor != 2 || m.roster.top != 2 {
+	r := m.demos.roster
+	if m.inStats() || r.cursor != 2 || r.top != 2 {
 		t.Fatal("lost roster scroll or selection")
 	}
 	press(m, tea.KeyEsc)
-	if m.inStats() || m.demos.cursor != 1 || m.roster.report == nil {
+	if m.inStats() || m.demos.cursor != 1 || m.demos.stats.report == nil {
 		t.Fatal("closing stats should return to the same demo")
 	}
 }
@@ -198,12 +199,12 @@ func TestStatsArrowNavigation(t *testing.T) {
 	check("Kim", "6789")
 
 	press(m, 'j')
-	if m.scroll != 1 || m.roster.cursor != 0 {
+	if m.demos.stats.scroll != 1 || m.demos.roster.cursor != 0 {
 		t.Fatal("j should scroll the current player's stats")
 	}
 
 	press(m, tea.KeyDown)
-	if m.scroll != 0 {
+	if m.demos.stats.scroll != 0 {
 		t.Fatal("switching players should start at the top")
 	}
 	check("Ada", "4321")
@@ -215,7 +216,7 @@ func TestStatsArrowNavigation(t *testing.T) {
 
 	press(m, tea.KeyEsc)
 	if m.inStats() ||
-		m.roster.top != 2 ||
+		m.demos.roster.top != 2 ||
 		!strings.Contains(ansi.Strip(m.View().Content), "> Jo") {
 		t.Fatal("last viewed player hidden")
 	}
@@ -339,6 +340,28 @@ func TestStatsRetry(t *testing.T) {
 	}
 }
 
+func TestOlderPageLeavesStatsRetryAlone(t *testing.T) {
+	m, src := newTestModel(t)
+	press(m, '3')
+	page := scrollToBatchEnd(t, m)
+	m.demos.archive.Games[m.demos.cursor].DemoHash = "demo"
+	src.statsErr = errors.New("offline")
+	m.Update(m.loadStats()())
+
+	if _, cmd := m.Update(page()); cmd != nil {
+		t.Fatal("loading older demos retried the current report")
+	}
+	press(m, tea.KeyEnter)
+	if !strings.Contains(m.status().text, "offline") {
+		t.Fatal("lost the stats failure while paging")
+	}
+	src.statsErr = nil
+	press(m, 'r')
+	if src.statsCalls != 2 || m.status().failed {
+		t.Fatal("could not retry the report from the dialog")
+	}
+}
+
 func TestMissingDemoStats(t *testing.T) {
 	m, src := newTestModel(t)
 	press(m, '3')
@@ -368,7 +391,7 @@ func TestRefreshOpenRoster(t *testing.T) {
 	}
 
 	if refresh("first") != nil ||
-		m.roster.cursor != 1 ||
+		m.demos.roster.cursor != 1 ||
 		!strings.HasSuffix(rosterRows(t, m)[0], "100%") {
 		t.Fatal("refresh lost report or selection")
 	}

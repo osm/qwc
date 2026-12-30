@@ -68,7 +68,7 @@ func TestCustomTabShortcuts(t *testing.T) {
 
 	checkFooter(t, m, "[a] spectate  [b] qtv  [W] web qtv  [y] copy")
 	press(m, 'i')
-	if !m.servers.data.IncludeEmpty {
+	if !m.feed.data.IncludeEmpty {
 		t.Fatal("the hidden shortcut should still toggle empty servers")
 	}
 
@@ -76,7 +76,7 @@ func TestCustomTabShortcuts(t *testing.T) {
 	checkFooter(t, m, "[l] play demo  [D] download  [y] copy")
 	press(m, 'm')
 	press(m, 'u')
-	if !m.inStats() || m.roster.cursor != 1 {
+	if !m.inStats() || m.demos.roster.cursor != 1 {
 		t.Fatal("hidden player and stats shortcuts should still work")
 	}
 }

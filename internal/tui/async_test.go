@@ -181,7 +181,7 @@ func TestRetryEmptyServers(t *testing.T) {
 
 	src.err = nil
 	press(m, 'r')
-	if !m.servers.data.IncludeEmpty {
+	if !m.feed.data.IncludeEmpty {
 		t.Fatal("failed toggle lost on retry")
 	}
 }
@@ -197,6 +197,37 @@ func TestResizeDuringPrefetch(t *testing.T) {
 	m.Update(next())
 	if m.demos.cursor != last+1 {
 		t.Errorf("cursor %d, want %d", m.demos.cursor, last+1)
+	}
+}
+
+func TestLeaveDemosDuringPrefetch(t *testing.T) {
+	m, _ := newTestModel(t)
+	press(m, '3')
+	fetch := scrollToBatchEnd(t, m)
+	last := m.demos.cursor
+	press(m, tea.KeyDown)
+	if len(m.demos.pendingMoves) != 1 {
+		t.Fatal("expected a move waiting for the next demo page")
+	}
+
+	press(m, '1')
+	if len(m.demos.pendingMoves) != 0 {
+		t.Fatal("leaving demos kept a queued move")
+	}
+	press(m, tea.KeyDown)
+	press(m, '/')
+	send(m, tea.PasteMsg{Content: "south dm4"})
+	send(m, ctrl('w'))
+	before := m.View().Content
+	m.Update(fetch())
+	if m.View().Content != before || !m.editing() {
+		t.Fatal("a background demo page changed the server search")
+	}
+
+	press(m, tea.KeyEsc)
+	press(m, '3')
+	if m.demos.cursor != last || m.count() <= last+1 {
+		t.Fatal("expected the new page without the abandoned move")
 	}
 }
 

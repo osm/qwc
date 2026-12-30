@@ -281,7 +281,7 @@ func TestPlayerSelectionIndependentOfDemo(t *testing.T) {
 	shift(m, tea.KeyDown)
 	press(m, tea.KeyDown)
 	if m.demos.cursor != selected+1 ||
-		m.roster.cursor != 0 ||
+		m.demos.roster.cursor != 0 ||
 		!strings.Contains(previewText(m), "> Ada") {
 		t.Fatal("next demo should select the highest fragger")
 	}
