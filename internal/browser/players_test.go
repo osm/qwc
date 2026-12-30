@@ -40,7 +40,7 @@ func TestActivePlayers(t *testing.T) {
 			t.Errorf("search %q returned %+v", query, got)
 		}
 	}
-	if got := snapshot.Rows("", "4on4")[0].Players[0].Name; got != "Zed" {
+	if got := snapshot.Rows("")[0].Players[0].Name; got != "Zed" {
 		t.Error("listing players reordered the server roster")
 	}
 }

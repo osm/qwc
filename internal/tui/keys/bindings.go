@@ -43,8 +43,6 @@ var (
 	ShowDemos      = bind("3")
 	Search         = bind("/")
 	ClearSearch    = bind("esc")
-	PreviousMode   = bind("<", "left")
-	NextMode       = bind(">", "right")
 	RosterUp       = bind("shift+up")
 	RosterDown     = bind("shift+down")
 	RosterPageUp   = bind("shift+pgup")
@@ -57,9 +55,11 @@ var (
 	WebQTV      = bind("w")
 
 	// Demos
-	Download  = bind("d")
-	PlayDemo  = bind("o")
-	ShowStats = bind("enter")
+	PreviousMode = bind("<", "left")
+	NextMode     = bind(">", "right")
+	Download     = bind("d")
+	PlayDemo     = bind("o")
+	ShowStats    = bind("enter")
 
 	// Player stats
 	PreviousPlayer = bind("up", "shift+up")
@@ -101,9 +101,8 @@ var (
 	list = group{
 		NextTab, PreviousTab, ShowServers, ShowPlayers, ShowDemos,
 		Search, ClearSearch, Copy,
-		RosterUp, RosterDown, RosterPageUp, RosterPageDown,
 	}
-	modes  = group{PreviousMode, NextMode}
+	roster = group{RosterUp, RosterDown, RosterPageUp, RosterPageDown}
 	watch  = group{Spectate, WatchQTV, WebQTV}
 	scroll = group{Up, Down, PageUp, PageDown}
 	jumps  = group{First, Last}
@@ -116,15 +115,14 @@ var (
 	common = group{Refresh, CancelDownload, Quit}
 )
 
-// Specific bindings win over shared ones. In stats, arrows select a player
-// while j and k still scroll.
+// Lookup stops at the first match. In stats, player selection must come
+// before scrolling so the arrows switch players while j and k scroll.
 var scopes = [...][]group{
-	ServerList: {
-		{ToggleEmpty}, watch, list, modes, scroll, jumps, common,
-	},
-	PlayerList: {watch, list, scroll, jumps, common},
+	ServerList: {{ToggleEmpty}, watch, list, roster, scroll, jumps, common},
+	PlayerList: {watch, list, roster, scroll, jumps, common},
 	DemoList: {
-		{Download, PlayDemo, ShowStats}, list, modes, scroll, common,
+		{Download, PlayDemo, ShowStats, PreviousMode, NextMode},
+		list, roster, scroll, common,
 	},
 	Stats: {
 		{PreviousPlayer, NextPlayer, Back}, scroll, jumps, common,
@@ -171,7 +169,6 @@ func (b Bindings) matches(a *Action, key string) bool {
 	return key == a.key || slices.Contains(a.aliases, key)
 }
 
-// Key returns the effective binding without presentation markup.
 func (b Bindings) Key(a *Action) string {
 	if override, ok := b.custom[a]; ok {
 		return override

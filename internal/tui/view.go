@@ -69,7 +69,7 @@ func (m *Model) listContent() render.List {
 		a := m.demos.archive
 		return render.List{
 			Tab: render.Demos, Games: a.Games, Query: a.Query,
-			Mode: a.Mode, Modes: gameModes,
+			Mode: a.Mode, Modes: demoModes,
 			Roster:  m.demos.roster.view(m.demos.stats.report),
 			HasMore: a.Next != nil,
 		}
@@ -85,7 +85,6 @@ func (m *Model) listContent() render.List {
 
 	s := &m.servers
 	v.Tab, v.Servers, v.Query = render.Servers, s.rows, s.query
-	v.Mode, v.Modes = s.mode, serverModes
 	v.Roster = s.serverRoster.view()
 	return v
 }

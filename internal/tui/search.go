@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -62,5 +63,17 @@ func (m *Model) searchDemos(query string) tea.Cmd {
 		d.err = nil
 		return nil
 	}
+	return m.load(request{tab: demosTab, search: search})
+}
+
+var demoModes = []string{"1on1", "2on2", "4on4"}
+
+func (m *Model) changeMode(step int) tea.Cmd {
+	search := m.demos.search()
+	i := slices.Index(demoModes, search.Mode)
+	if i < 0 && step < 0 {
+		i = 0
+	}
+	search.Mode = demoModes[(i+step+len(demoModes))%len(demoModes)]
 	return m.load(request{tab: demosTab, search: search})
 }

@@ -71,8 +71,8 @@ func TestPlayerPreviewMatchesServerSize(t *testing.T) {
 	m, _ := serverModesModel(t)
 	for _, height := range []int{12, 24, 32} {
 		m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
-		for _, mode := range gameModes {
-			press(m, tea.KeyRight)
+		for _, mode := range demoModes {
+			m.search(mode)
 			want := previewText(m)
 			press(m, '2')
 			m.search(mode)
@@ -82,7 +82,6 @@ func TestPlayerPreviewMatchesServerSize(t *testing.T) {
 			}
 			press(m, '1')
 		}
-		press(m, tea.KeyRight) // Return to All for the next height.
 	}
 }
 

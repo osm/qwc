@@ -1,6 +1,5 @@
-// Package browser implements browsing and search independently of the
-// transport and terminal. Server filtering is local. Games are searched
-// remotely so a query applies to all pages in the archive.
+// Package browser filters a complete server snapshot locally. The Hub
+// searches demos so matches beyond the loaded pages are included too.
 package browser
 
 import (
@@ -19,7 +18,7 @@ type Source interface {
 	DemoStats(context.Context, string) (quake.DemoStats, error)
 }
 
-// ServerSnapshot supplies both lists from a single Hub request.
+// ServerSnapshot gives both tabs the same roster between refreshes.
 type ServerSnapshot struct {
 	IncludeEmpty bool
 	servers      []quake.Server
@@ -54,11 +53,12 @@ func LoadServers(
 		visible = append(visible, s)
 	}
 
-	// Group by the same format used for filtering, busiest servers first
-	// within each group. Searches preserve this order.
+	// Keep servers in the same relative order as the search narrows.
 	slices.SortFunc(visible, func(a, b quake.Server) int {
+		left, right := a.PlayerFormat(), b.PlayerFormat()
 		return cmp.Or(
-			strings.Compare(a.PlayerFormat(), b.PlayerFormat()),
+			cmp.Compare(formatRank(left), formatRank(right)),
+			strings.Compare(left, right),
 			cmp.Compare(len(b.Players), len(a.Players)),
 			strings.Compare(a.Name, b.Name),
 			strings.Compare(a.Address, b.Address),
@@ -68,18 +68,23 @@ func LoadServers(
 	return ServerSnapshot{IncludeEmpty: includeEmpty, servers: visible}, nil
 }
 
-func (snapshot ServerSnapshot) Rows(query, mode string) []quake.Server {
+func formatRank(mode string) int {
+	order := []string{"4on4", "2on2", "1on1", "ffa"}
+	if i := slices.Index(order, mode); i >= 0 {
+		return i
+	}
+	return len(order)
+}
+
+func (snapshot ServerSnapshot) Rows(query string) []quake.Server {
 	terms := strings.Fields(strings.ToLower(query))
-	if len(terms) == 0 && mode == "" {
+	if len(terms) == 0 {
 		return slices.Clone(snapshot.servers)
 	}
 
 	var rows []quake.Server
 	for _, s := range snapshot.servers {
-		if mode != "" && s.PlayerFormat() != mode {
-			continue
-		}
-		if len(terms) == 0 || matchesServer(s, terms) {
+		if matchesServer(s, terms) {
 			rows = append(rows, s)
 		}
 	}
@@ -89,7 +94,7 @@ func (snapshot ServerSnapshot) Rows(query, mode string) []quake.Server {
 
 func matchesServer(s quake.Server, terms []string) bool {
 	fields := []string{
-		s.Address, s.Name, s.Mode, s.PlayerMode,
+		s.Address, s.Name, s.Mode, s.PlayerMode, s.PlayerFormat(),
 		s.Map, s.Tag, s.Status, s.QTVURL,
 	}
 	for _, team := range s.Teams {
@@ -111,7 +116,8 @@ func matchesTerms(fields, terms []string) bool {
 	return true
 }
 
-// WithQuery validates a draft and keeps mode: in sync with the selector.
+// WithQuery keeps the mode separate from the search text so a later
+// mode change cannot conflict with a filter left in the query.
 func (s GameSearch) WithQuery(query string) (GameSearch, error) {
 	var terms []string
 	for _, word := range strings.Fields(query) {

@@ -68,13 +68,13 @@ func TestServerPriorityAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rows := snapshot.Rows("", "")
+	rows := snapshot.Rows("")
 	if len(rows) != 2 ||
 		rows[0].Name != "Arena" ||
 		rows[1].Name != "Empty" {
 		t.Fatalf("order = %v", rows)
 	}
-	if len(snapshot.Rows("robot", "")) != 0 {
+	if len(snapshot.Rows("robot")) != 0 {
 		t.Error("search returned a server with bots")
 	}
 
@@ -82,24 +82,24 @@ func TestServerPriorityAndSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := active.Rows("", ""); len(got) != 1 || got[0].Name != "Arena" {
+	if got := active.Rows(""); len(got) != 1 || got[0].Name != "Arena" {
 		t.Errorf("active servers = %v", got)
 	}
 
 	for _, query := range []string{
 		"aDa DM4", " red 27500 ", "arena opponent",
 	} {
-		if got := snapshot.Rows(query, ""); len(got) != 1 ||
+		if got := snapshot.Rows(query); len(got) != 1 ||
 			got[0].Name != "Arena" {
 			t.Errorf("%q matched %v", query, got)
 		}
 	}
-	if len(snapshot.Rows("ada empty", "")) != 0 {
+	if len(snapshot.Rows("ada empty")) != 0 {
 		t.Error("all terms must match the same server")
 	}
 }
 
-func TestServerModeFilter(t *testing.T) {
+func TestSearchByDisplayedServerFormat(t *testing.T) {
 	snapshot := ServerSnapshot{servers: []quake.Server{
 		{
 			Name:       "Air",
@@ -113,22 +113,12 @@ func TestServerModeFilter(t *testing.T) {
 		{Name: "Unknown"},
 	}}
 
-	for _, tt := range []struct {
-		query, mode string
-		count       int
-	}{
-		{"", "", 6}, {"", "4on4", 1}, {"dm3", "4on4", 1},
-		{"dm3", "2on2", 0},
-		{"", "2on2", 1},
-		{"", "1on1", 2},
-		{"midair", "1on1", 1},
+	for query, want := range map[string]int{
+		"": 6, "4on4": 2, "dm3 4on4": 1, "dm3 2on2": 0,
+		"2on2": 1, "1on1": 2, "midair 1on1": 1,
 	} {
-		got := snapshot.Rows(tt.query, tt.mode)
-		if len(got) != tt.count {
-			t.Errorf(
-				"query %q, mode %q got %v, want %d servers",
-				tt.query, tt.mode, got, tt.count,
-			)
+		if got := snapshot.Rows(query); len(got) != want {
+			t.Errorf("query %q got %v, want %d", query, got, want)
 		}
 	}
 }
@@ -158,7 +148,7 @@ func TestServersByPlayerCount(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rows := snapshot.Rows("", "1on1")
+	rows := snapshot.Rows("")
 	for i, want := range []string{"c", "d", "b", "a"} {
 		if rows[i].Address != want {
 			t.Errorf(
@@ -181,18 +171,21 @@ func TestAllServersGroupedByFormat(t *testing.T) {
 	src := &stubSource{rows: []quake.Server{
 		server("4on4", 8), server("duel", 1), server("ffa", 5),
 		server("2v2", 4), mod, server("4v4", 3),
+		server("race", 10), server("ctf", 6),
 	}}
 
 	snapshot, err := LoadServers(t.Context(), src, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := snapshot.Rows("dm2", "")
+	rows := snapshot.Rows("dm2")
 	var modes []string
 	for _, s := range rows {
 		modes = append(modes, s.Mode)
 	}
-	want := []string{"midair", "duel", "2v2", "4on4", "4v4", "ffa"}
+	want := []string{
+		"4on4", "4v4", "2v2", "midair", "duel", "ffa", "ctf", "race",
+	}
 	if !slices.Equal(modes, want) {
 		t.Errorf("mode order %v, want %v", modes, want)
 	}

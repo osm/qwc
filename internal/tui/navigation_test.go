@@ -103,16 +103,16 @@ func TestPagingAcrossServerFormats(t *testing.T) {
 	}
 	press(m, 'r')
 
-	// Nine duels fit. The larger 4on4 preview leaves four rows for
-	// two 2on2 servers and the first two 4on4 servers.
-	m.moveTo(8)
-	press(m, tea.KeyPgDown)
-	if m.servers.top != 9 || m.position() != 12 {
-		t.Fatalf("unexpected page after the duels: %+v", m.servers.pane)
-	}
+	// Page back from the first duel into the taller 4on4 previews.
+	m.moveTo(19)
+	m.moveTo(11)
 	press(m, tea.KeyPgUp)
-	if m.position() != 8 {
-		t.Fatal("page up missed the last duel")
+	if m.servers.top != 7 || m.position() != 7 {
+		t.Fatalf("unexpected page before duels: %+v", m.servers.pane)
+	}
+	press(m, tea.KeyPgDown)
+	if m.position() != 11 {
+		t.Fatal("page down missed the first duel")
 	}
 }
 

@@ -37,7 +37,7 @@ func TestServerPreviewFollowsSelection(t *testing.T) {
 		t.Fatalf("refresh lost server selection or frag order: %s", got)
 	}
 
-	press(m, tea.KeyRight)
+	m.search("missing")
 	if previewText(m) != "" {
 		t.Fatal("empty list should have no preview")
 	}

@@ -17,8 +17,8 @@ type serverFeed struct {
 type serverList struct {
 	pane
 	serverRoster
-	rows        []quake.Server
-	query, mode string
+	rows  []quake.Server
+	query string
 }
 
 // Each tab keeps its own scroll position in the server's full roster.
@@ -53,10 +53,11 @@ func (m *Model) updateServers(data browser.ServerSnapshot) {
 	}
 }
 
-// Reconcile the selection by address after a refresh or mode change.
+// Joining or leaving a server can change its rank. The address stays
+// stable even when the server also includes team names in its title.
 func (l *serverList) refreshRows(data browser.ServerSnapshot) {
 	old := l.rows
-	l.rows = data.Rows(l.query, l.mode)
+	l.rows = data.Rows(l.query)
 
 	cursor := -1
 	if len(old) != 0 {
@@ -82,10 +83,8 @@ func (l *serverList) selectServer(cursor int) {
 }
 
 func (l *serverList) search(data browser.ServerSnapshot, query string) {
-	l.query = query
-	l.rows = data.Rows(query, l.mode)
-	l.top, l.playerTop = 0, 0
-	l.selectServer(0)
+	*l = serverList{query: query}
+	l.refreshRows(data)
 }
 
 func (m *Model) toggleEmpty() tea.Cmd {

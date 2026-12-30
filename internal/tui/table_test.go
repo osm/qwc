@@ -33,20 +33,20 @@ func TestServerPagingOnSmallScreens(t *testing.T) {
 	checkScrollEdges(t, m, "│", "v")
 	press(m, tea.KeyPgDown)
 	checkScrollEdges(t, m, "^", "│")
-	if m.selectedServer().Name != "North" ||
+	if m.selectedServer().Name != "Duel" ||
 		!strings.Contains(viewLine(m, 4), ">") {
 		t.Fatal("page down should move two servers")
 	}
 
 	press(m, tea.KeyPgUp)
-	if m.selectedServer().Name != "Duel" {
+	if m.selectedServer().Name != "North" {
 		t.Fatal("page up should return to the first server")
 	}
 }
 
 func TestEmptyServerList(t *testing.T) {
 	m, _ := newTestModel(t)
-	press(m, tea.KeyRight)
+	m.search("missing")
 	checkNoServers(t, m)
 	press(m, 'e')
 	checkNoServers(t, m)
@@ -120,10 +120,10 @@ func TestListBorders(t *testing.T) {
 			press(m, tea.KeyRight)
 			checkTableFrame(t, m, key)
 
-			initial := "[All]"
-			if key == '3' {
-				initial = "[4on4]"
+			if key != '3' {
+				continue
 			}
+			initial := "[4on4]"
 			press(m, '<')
 			if !strings.Contains(viewLine(m, 0), initial) {
 				t.Errorf("expected < to return to %s", initial)
@@ -142,7 +142,7 @@ func checkTableFrame(t *testing.T, m *Model, key rune) {
 	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	tableWidth := m.layout().Width
 	tabs := "[Servers]  Players  Demos"
-	modes := "  < All  [1on1]  2on2  4on4 >"
+	modes := ""
 	if key == '3' {
 		tabs = "Servers  Players  [Demos]"
 		modes = "  < [1on1]  2on2  4on4 >"
@@ -290,8 +290,7 @@ func TestServerHeading(t *testing.T) {
 				tea.WindowSizeMsg{Width: width + 4, Height: 24},
 			)
 
-			tabs, _, _ := strings.Cut(viewLine(m, 0), "<")
-			got := strings.TrimSpace(tabs)
+			got := strings.TrimSpace(viewLine(m, 0))
 			if got != "[Servers]  Players  Demos" {
 				t.Errorf("expected only the tabs, got %q", got)
 			}
@@ -304,8 +303,7 @@ func TestSearchFitsBesideTabs(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
 	m.search("north")
 	header := viewLine(m, 0)
-	if !strings.Contains(header, "/ north") ||
-		!strings.HasSuffix(header, "< [All] >") {
-		t.Errorf("missing search or active mode: %s", header)
+	if strings.TrimSpace(header) != "[Servers]  Players  Demos    / north" {
+		t.Errorf("unexpected live search heading: %s", header)
 	}
 }

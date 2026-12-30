@@ -157,73 +157,32 @@ func serverModesModel(t *testing.T) (*Model, *testSource) {
 	return m, src
 }
 
-func TestServerModes(t *testing.T) {
+func TestModeKeysOnlyAffectDemos(t *testing.T) {
 	m, src := serverModesModel(t)
-	if m.count() != 3 ||
-		!strings.Contains(
-			viewLine(m, 0), "< [All]  1on1  2on2  4on4 >",
-		) {
-		t.Fatalf("expected All by default:\n%s", m.View().Content)
-	}
-
 	calls := src.serverCalls
-	press(m, tea.KeyLeft)
-	if m.count() != 1 || m.selectedServer().Name != "North" {
-		t.Fatal("left from All should wrap to 4on4")
-	}
-	press(m, tea.KeyRight)
-	if m.count() != 3 || m.selectedServer().Name != "North" {
-		t.Fatal("returning to All should keep the selected server")
-	}
-	press(m, tea.KeyRight)
-	if m.count() != 1 || !strings.Contains(m.View().Content, "[1on1]") {
-		t.Fatal("right from All should select 1on1")
+	press(m, tea.KeyDown)
+	for _, key := range []rune{tea.KeyLeft, tea.KeyRight, '<', '>'} {
+		press(m, key)
+		if m.count() != 3 || m.selectedServer().Name != "South" ||
+			src.serverCalls != calls || src.gameCalls != 0 {
+			t.Fatalf("mode key %d changed the live list", key)
+		}
 	}
 
 	m.search("ada")
-	if m.count() != 1 ||
-		m.servers.rows[0].Name != "Duel" ||
-		src.serverCalls != calls {
-		t.Fatal("changing mode should filter locally")
+	if m.count() != 2 || src.serverCalls != calls {
+		t.Fatal("live search should include all formats")
 	}
-
-	press(m, tea.KeyRight)
-	if m.count() != 0 || m.servers.query != "ada" || m.servers.cursor != 0 {
-		t.Fatal("query should be combined with mode")
-	}
-
-	press(m, tea.KeyEsc)
-	press(m, 'e')
-	send(m, tickMsg{})
-	if m.count() != 1 || m.servers.rows[0].Name != "South" {
-		t.Fatal("lost 2on2 filter on refresh")
-	}
-}
-
-func TestIndependentTabModes(t *testing.T) {
-	m, _ := serverModesModel(t)
-	press(m, tea.KeyLeft)
-	press(m, tea.KeyLeft)
 	press(m, '3')
-	if m.demos.archive.Mode != "4on4" {
-		t.Fatal("games should have an independent default")
-	}
-
 	press(m, tea.KeyRight)
 	press(m, '1')
-	if m.servers.mode != "2on2" || m.demos.archive.Mode != "1on1" {
-		t.Fatal("switching tabs should preserve both modes")
-	}
-
-	press(m, tea.KeyLeft)
-	if m.servers.mode != "1on1" || m.servers.rows[0].Name != "Duel" {
-		t.Fatal("left did not move to the preceding server mode")
+	if m.count() != 2 || m.demos.archive.Mode != "1on1" {
+		t.Fatal("the demo filter affected live search results")
 	}
 }
 
 func TestServerOrderWithinFormat(t *testing.T) {
 	m, src := newTestModel(t)
-	press(m, tea.KeyRight) // 1on1 includes different mods.
 	src.servers[0].PlayerMode = "1on1"
 	src.servers[0].Mode = "midair"
 	src.servers[0].Players = append(
@@ -434,12 +393,11 @@ func TestReopenSearchStartsEmpty(t *testing.T) {
 
 		press(m, '/')
 		press(m, tea.KeyEnter)
-		if m.list().Query != "" ||
-			!strings.Contains(viewLine(m, 0), "[1on1]") {
-			t.Fatalf(
-				"tab %c: clear lost mode",
-				tab,
-			)
+		if m.list().Query != "" {
+			t.Fatalf("tab %c: failed to clear query", tab)
+		}
+		if tab == '3' && m.demos.archive.Mode != "1on1" {
+			t.Fatal("clearing search lost the demo mode")
 		}
 	}
 }

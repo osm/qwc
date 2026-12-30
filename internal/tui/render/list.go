@@ -1,7 +1,6 @@
 package render
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 
@@ -124,11 +123,11 @@ func (v List) heading(w int) string {
 	if q := v.Query; v.Search == nil && q != "" && w >= 56 {
 		heading += muted.Render("    / " + q)
 	}
-	if v.Tab == Players {
+	if v.Tab != Demos {
 		return fit(heading, w)
 	}
 
-	// Reserve the compact mode selector even for a long search.
+	// The active mode must stay visible even when the search is clipped.
 	room := max(len("< [4on4] >"), w-ansi.StringWidth(heading)-2)
 	return alignEnds(heading, "  "+v.modeSelector(room), w)
 }
@@ -139,7 +138,7 @@ func (v List) modeSelector(width int) string {
 	// Reserve angle brackets, selection brackets and spaces around labels.
 	fullWidth := 4
 	for _, mode := range modes {
-		fullWidth += 2 + ansi.StringWidth(cmp.Or(mode, "All"))
+		fullWidth += 2 + ansi.StringWidth(mode)
 	}
 	if !slices.Contains(modes, selected) || fullWidth > width {
 		modes = []string{selected}
@@ -147,8 +146,7 @@ func (v List) modeSelector(width int) string {
 
 	var labels []string
 	for _, mode := range modes {
-		label := cmp.Or(mode, "All")
-		label = ansi.Truncate(label, min(12, width-6), "...")
+		label := ansi.Truncate(mode, min(12, width-6), "...")
 		labels = append(labels, selectorLabel(label, mode == selected))
 	}
 	return muted.Render("< ") + strings.Join(labels, "  ") +
