@@ -60,9 +60,10 @@ type Model struct {
 	players  playerList
 	demos    demoList
 
-	roster rosterState
-	draft  string
-	scroll int
+	roster  rosterState
+	editor  searchEditor
+	history [tabCount]searchHistory
+	scroll  int
 }
 
 const (
@@ -150,7 +151,8 @@ func (m *Model) handleMessage(msg tea.Msg) tea.Cmd {
 		return m.wheel(msg)
 	case tea.PasteMsg:
 		if m.editing() && !m.tooSmall() {
-			m.typeText(msg.Content)
+			m.banner = nil
+			return m.editSearch(nil, msg.Content)
 		}
 	default:
 		return m.handleResult(msg)

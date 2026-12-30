@@ -39,7 +39,7 @@ func (v List) drawEmptyHint(lines []string, width int) {
 	}
 
 	// Narrow screens already show the clear shortcut in the footer.
-	if !v.Editing && v.Query != "" && width >= 56 {
+	if v.Search == nil && v.Query != "" && width >= 56 {
 		hint = strings.TrimSpace(hint + "  " + v.ClearHint + " search")
 	}
 	if hint != "" {

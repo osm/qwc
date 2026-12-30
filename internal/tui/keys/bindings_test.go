@@ -63,13 +63,14 @@ func TestContextualKeys(t *testing.T) {
 		{tea.KeyEnter, nil, ShowStats, Back, Apply},
 		{tea.KeyEsc, ClearSearch, ClearSearch, Back, Cancel},
 
-		{tea.KeyUp, Up, Up, PreviousPlayer, nil},
+		{tea.KeyUp, Up, Up, PreviousPlayer, PreviousSearch},
+		{tea.KeyDown, Down, Down, NextPlayer, NextSearch},
 		{'k', Up, Up, Up, nil},
 		{tea.KeyPgUp, PageUp, PageUp, PageUp, nil},
 		{tea.KeyPgDown, PageDown, PageDown, PageDown, nil},
-		{tea.KeyHome, First, nil, First, nil},
+		{tea.KeyHome, First, nil, First, LineStart},
 		{'g', First, nil, First, nil},
-		{tea.KeyEnd, Last, nil, Last, nil},
+		{tea.KeyEnd, Last, nil, Last, LineEnd},
 	} {
 		msg := tea.KeyPressMsg{Code: tc.key}
 		if tc.key >= ' ' && tc.key <= '~' {
@@ -155,11 +156,11 @@ func TestModifiedKeys(t *testing.T) {
 	)
 	checkScreens(
 		t, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl}, PageUp,
-		PageUp, PageUp, Clear,
+		PageUp, PageUp, CutStart,
 	)
 	checkScreens(
 		t, tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl}, PageDown,
-		PageDown, PageDown, nil,
+		PageDown, PageDown, Delete,
 	)
 
 	checkScreens(
@@ -170,6 +171,21 @@ func TestModifiedKeys(t *testing.T) {
 		t, tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift},
 		RosterDown, RosterDown, NextPlayer, nil,
 	)
+}
+
+func TestSearchShortcutsOnlyWhileEditing(t *testing.T) {
+	var b Bindings
+	for _, scope := range []Scope{ServerList, PlayerList, DemoList, Stats} {
+		for key, want := range map[rune]*Action{
+			'w': nil, 'y': nil, 'a': nil, 'e': nil, 'k': nil,
+			'u': PageUp, 'd': PageDown,
+		} {
+			msg := tea.KeyPressMsg{Code: key, Mod: tea.ModCtrl}
+			if b.Lookup(scope, msg) != want {
+				t.Errorf("unexpected %s in %d", msg, scope)
+			}
+		}
+	}
 }
 
 func TestCustomShortcuts(t *testing.T) {

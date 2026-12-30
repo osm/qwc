@@ -185,8 +185,8 @@ func TestQTVAndQuit(t *testing.T) {
 	for _, key := range "qtv" {
 		press(m, key)
 	}
-	if m.draft != "qtv" {
-		t.Errorf("expected to type qtv in search, got %q", m.draft)
+	if m.editor.draft != "qtv" {
+		t.Errorf("expected qtv in search, got %q", m.editor.draft)
 	}
 }
 
@@ -355,7 +355,7 @@ func TestCopySelections(t *testing.T) {
 
 	press(m, '/')
 	press(m, 'c')
-	if m.draft != "c" || copied != "" {
+	if m.editor.draft != "c" || copied != "" {
 		t.Error("c should type into the search field")
 	}
 

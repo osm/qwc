@@ -48,12 +48,17 @@ func (m *Model) list() render.List {
 
 	v := m.listContent()
 	v.Cursor, v.Top = p.cursor, p.top
-	v.Editing, v.Draft = m.editing(), m.draft
+	if m.editing() {
+		left, right := m.editor.split()
+		v.Search = &render.SearchInput{
+			Left: left, Right: right,
+			CancelHint: m.hint(keys.Cancel, "cancel"),
+		}
+	}
 	v.ShowEmptyHint = m.count() == 0 &&
 		load.pending == nil && load.err == nil
 
 	v.Shortcuts = m.shortcuts()
-	v.CancelHint = m.hint(keys.Cancel, "cancel")
 	v.ClearHint = m.hint(keys.ClearSearch, "clear")
 	return v
 }

@@ -408,7 +408,7 @@ func TestReopenSearchStartsEmpty(t *testing.T) {
 
 		press(m, '/')
 		if !m.editing() ||
-			m.draft != "" ||
+			m.editor.draft != "" ||
 			m.list().Query != "ada" ||
 			strings.Contains(viewLine(m, 0), "ada") {
 			t.Fatalf(

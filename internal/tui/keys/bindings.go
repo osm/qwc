@@ -1,4 +1,5 @@
-// Package keys maps terminal input to actions for the focused screen.
+// Package keys shares the same binding rules between input handling,
+// shortcut hints and conflict checks so a remapped key works as shown.
 package keys
 
 import (
@@ -13,7 +14,8 @@ type Action struct {
 	aliases []string
 }
 
-// A Scope selects a set of bindings. All tabs share the same search editor.
+// Scope lets a key have different meanings in separate views. In the
+// search editor, for example, typing q must leave the app running.
 type Scope int
 
 type group []*Action
@@ -65,10 +67,26 @@ var (
 	Back           = bind("esc", "enter")
 
 	// Search editor
-	Apply  = bind("enter")
-	Cancel = bind("esc")
-	Erase  = bind("backspace")
-	Clear  = bind("ctrl+u")
+	Apply          = bind("enter", "ctrl+j", "ctrl+m")
+	Cancel         = bind("esc", "ctrl+g")
+	LineStart      = bind("home", "ctrl+a")
+	LineEnd        = bind("end", "ctrl+e")
+	CharLeft       = bind("left", "ctrl+b")
+	CharRight      = bind("right", "ctrl+f")
+	WordLeft       = bind("alt+b", "ctrl+left")
+	WordRight      = bind("alt+f", "ctrl+right")
+	Erase          = bind("backspace", "ctrl+h")
+	Delete         = bind("delete", "ctrl+d")
+	CutStart       = bind("ctrl+u")
+	CutEnd         = bind("ctrl+k")
+	CutField       = bind("ctrl+w", "ctrl+backspace")
+	CutWordLeft    = bind("alt+backspace")
+	CutWordRight   = bind("alt+d", "ctrl+delete")
+	Yank           = bind("ctrl+y")
+	Transpose      = bind("ctrl+t")
+	Undo           = bind("ctrl+_", "ctrl+/")
+	PreviousSearch = bind("up", "ctrl+p")
+	NextSearch     = bind("down", "ctrl+n")
 
 	// Navigation
 	Up       = bind("up", "k")
@@ -89,7 +107,12 @@ var (
 	watch  = group{Spectate, WatchQTV, WebQTV}
 	scroll = group{Up, Down, PageUp, PageDown}
 	jumps  = group{First, Last}
-	editor = group{Apply, Cancel, Erase, Clear}
+	editor = group{
+		Apply, Cancel, LineStart, LineEnd, CharLeft, CharRight,
+		WordLeft, WordRight, Erase, Delete, CutStart, CutEnd,
+		CutField, CutWordLeft, CutWordRight, Yank, Transpose, Undo,
+		PreviousSearch, NextSearch,
+	}
 	common = group{Refresh, CancelDownload, Quit}
 )
 

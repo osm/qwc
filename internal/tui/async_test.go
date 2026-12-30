@@ -340,7 +340,7 @@ func TestDownloadHintDuringSearch(t *testing.T) {
 
 	press(m, '/')
 	press(m, 'x')
-	if m.draft != "x" || m.cancelling {
+	if m.editor.draft != "x" || m.cancelling {
 		t.Fatal("the editor should receive the cancel key as text")
 	}
 	if strings.Contains(m.status().text, "[x]") {

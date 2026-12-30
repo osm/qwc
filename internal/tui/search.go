@@ -2,44 +2,37 @@ package tui
 
 import (
 	"strings"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/osm/qwc/internal/tui/keys"
 )
 
-func (m *Model) editSearch(action *keys.Action, text string) tea.Cmd {
-	switch action {
-	case keys.Apply:
-		return m.search(strings.TrimSpace(m.draft))
-	case keys.Cancel:
-		m.focus = listFocus
-	case keys.Erase:
-		r := []rune(m.draft)
-		if len(r) > 0 {
-			m.draft = string(r[:len(r)-1])
-		}
-	case keys.Clear:
-		m.draft = ""
-	default:
-		m.typeText(text)
-	}
-	return nil
+func (m *Model) startSearch() {
+	m.editor.reset()
+	m.focus = searchFocus
 }
 
-func (m *Model) typeText(s string) {
-	m.banner = nil
-	runes := []rune(m.draft)
-	for _, r := range s {
-		if len(runes) >= 128 {
-			break
+func (m *Model) editSearch(action *keys.Action, text string) tea.Cmd {
+	history := m.history[m.active]
+	switch action {
+	case keys.Apply:
+		query := strings.TrimSpace(m.editor.draft)
+		cmd := m.search(query)
+		if !m.editing() {
+			m.history[m.active] = history.remember(query)
 		}
-		if unicode.IsPrint(r) {
-			runes = append(runes, r)
-		}
+		return cmd
+	case keys.Cancel:
+		m.focus = listFocus
+	case keys.PreviousSearch:
+		m.editor.recall(history, 1)
+	case keys.NextSearch:
+		m.editor.recall(history, -1)
+	default:
+		m.editor.edit(action, text)
 	}
-	m.draft = string(runes)
+	return nil
 }
 
 func (m *Model) search(query string) tea.Cmd {

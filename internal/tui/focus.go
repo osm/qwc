@@ -23,11 +23,6 @@ var (
 func (m *Model) editing() bool { return m.focus == searchFocus }
 func (m *Model) inStats() bool { return m.focus == statsFocus }
 
-func (m *Model) startSearch() {
-	m.draft = ""
-	m.focus = searchFocus
-}
-
 func (m *Model) cycleTab(step tab) tea.Cmd {
 	return m.switchTab((m.active + step + tabCount) % tabCount)
 }

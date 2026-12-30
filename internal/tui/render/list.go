@@ -15,19 +15,20 @@ type Tab int
 
 // List contains only the visible tab's data and the labels for its controls.
 type List struct {
-	Tab                    Tab
-	Editing, ShowEmptyHint bool
-	HasMore                bool
-	Mode, Query, Draft     string
-	Modes                  []string
-	Shortcuts              []string
-	CancelHint, ClearHint  string
-	Cursor, Top            int
-	Servers                []quake.Server
-	Games                  []quake.Game
-	Players                []quake.ActivePlayer
-	SelectedServer         *quake.Server
-	Roster                 Roster
+	Tab            Tab
+	ShowEmptyHint  bool
+	HasMore        bool
+	Mode, Query    string
+	Search         *SearchInput
+	Modes          []string
+	Shortcuts      []string
+	ClearHint      string
+	Cursor, Top    int
+	Servers        []quake.Server
+	Games          []quake.Game
+	Players        []quake.ActivePlayer
+	SelectedServer *quake.Server
+	Roster         Roster
 }
 
 // Roster is already ranked by frags. A negative cursor hides the selector.
@@ -120,7 +121,7 @@ func (v List) heading(w int) string {
 	heading := selectorLabel("Servers", v.Tab == Servers) + "  " +
 		selectorLabel("Players", v.Tab == Players) + "  " +
 		selectorLabel("Demos", v.Tab == Demos)
-	if q := v.Query; !v.Editing && q != "" && w >= 56 {
+	if q := v.Query; v.Search == nil && q != "" && w >= 56 {
 		heading += muted.Render("    / " + q)
 	}
 	if v.Tab == Players {
@@ -156,25 +157,12 @@ func (v List) modeSelector(width int) string {
 
 func (v List) footer(w int) string {
 	switch {
-	case v.Editing:
-		hint := "   " + v.CancelHint
+	case v.Search != nil:
+		hint := "   " + v.Search.CancelHint
 		if v.Tab == Demos && w >= 68 {
 			hint = "   player, map:dm4, mode:2on2" + hint
 		}
-
-		text := v.Draft
-		room := w - len("/ |") - len(hint)
-		if excess := ansi.StringWidth(text) - room; excess > 0 {
-			// Allow for a wide character at the cut.
-			text = ansi.TruncateLeft(
-				text, excess+len("...")+1, "...",
-			)
-		}
-
-		return alignEnds(
-			highlight.Render("/ ")+text+highlight.Render("|"),
-			muted.Render(hint), w,
-		)
+		return v.Search.render(w, hint)
 	case v.Query != "" && w < 56:
 		return alignEnds(
 			"/ "+v.Query, muted.Render("   "+v.ClearHint), w,

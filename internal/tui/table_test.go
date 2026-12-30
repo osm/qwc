@@ -246,6 +246,9 @@ func TestSearchBelowFrame(t *testing.T) {
 	for _, tab := range []rune{'1', '2', '3'} {
 		press(m, tab)
 		press(m, '/')
+		if !strings.Contains(viewLine(m, m.height-1), "/ █") {
+			t.Fatalf("tab %c: missing block cursor", tab)
+		}
 		send(
 			m,
 			tea.PasteMsg{
@@ -259,8 +262,12 @@ func TestSearchBelowFrame(t *testing.T) {
 				ansi.Strip(m.View().Content), "\n",
 			)
 			last := strings.TrimSpace(lines[len(lines)-1])
-			if !strings.HasPrefix(last, "/ ...") ||
-				!strings.Contains(last, "dm3|") ||
+			prefix := "/ "
+			if width <= 80 {
+				prefix += "..."
+			}
+			if !strings.HasPrefix(last, prefix) ||
+				!strings.Contains(last, "dm3█") ||
 				!strings.HasSuffix(last, "[esc] cancel") ||
 				ansi.StringWidth(last) != m.layout().Width {
 				t.Errorf(
