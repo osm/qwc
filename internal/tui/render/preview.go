@@ -38,9 +38,9 @@ func (v List) preview(l Layout) preview {
 }
 
 func (d preview) divider() string {
-	return frameEdge(
-		d.width+6, "├", muted.Render(d.title),
-		muted.Render(d.subtitle), "┤",
+	return border.edge(
+		d.width+6, "├", "─", "┤", muted.Render(d.title),
+		muted.Render(d.subtitle),
 	)
 }
 

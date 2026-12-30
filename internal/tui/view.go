@@ -43,11 +43,9 @@ func (m *Model) screen() render.Screen {
 }
 
 func (m *Model) list() render.List {
-	p := m.pane(m.active)
 	load := m.loadState(m.active)
 
 	v := m.listContent()
-	v.Cursor, v.Top = p.cursor, p.top
 	if m.editing() {
 		left, right := m.editor.split()
 		v.Search = &render.SearchInput{
@@ -64,35 +62,32 @@ func (m *Model) list() render.List {
 }
 
 func (m *Model) listContent() render.List {
+	pane := m.pane(m.active)
+	v := render.List{Cursor: pane.cursor, Top: pane.top}
 	if m.active == demosTab {
-		// Rows and labels describe the same completed request.
+		// Until the search succeeds, the visible rows still belong
+		// to the previous query and mode.
 		a := m.demos.archive
-		return render.List{
-			Tab: render.Demos, Games: a.Games, Query: a.Query,
-			Mode: a.Mode, Modes: demoModes,
-			Roster:  m.demos.roster.view(m.demos.stats.report),
-			HasMore: a.Next != nil,
-		}
+		v.Tab, v.Games, v.Query = render.Demos, a.Games, a.Query
+		v.Mode, v.Modes = a.Mode, demoModes
+		v.Roster = m.demos.roster.view(m.demos.stats.report)
+		v.HasMore = a.Next != nil
+		return v
 	}
 
-	v := render.List{SelectedServer: m.selectedServer()}
 	if m.active == playersTab {
 		p := &m.players
 		v.Tab, v.Players, v.Query = render.Players, p.rows, p.query
-		v.Roster = p.serverRoster.view()
 		return v
 	}
 
 	s := &m.servers
+	v.SelectedServer = m.selectedServer()
 	v.Tab, v.Servers, v.Query = render.Servers, s.rows, s.query
-	v.Roster = s.serverRoster.view()
-	return v
-}
-
-func (r *serverRoster) view() render.Roster {
-	return render.Roster{
-		Players: r.ranked, Top: r.playerTop, Cursor: -1,
+	v.Roster = render.Roster{
+		Players: s.ranked, Top: s.playerTop, Cursor: -1,
 	}
+	return v
 }
 
 func (r *demoRoster) view(report *reportView) render.Roster {
@@ -171,7 +166,7 @@ func (m *Model) layout() render.Layout {
 }
 
 func (m *Model) serverLayout(cursor int) render.Layout {
-	v := render.List{SelectedServer: m.serverAt(cursor)}
+	v := render.List{SelectedServer: &m.servers.rows[cursor]}
 	return v.Layout(m.width, m.height)
 }
 

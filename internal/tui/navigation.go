@@ -49,6 +49,10 @@ func (m *Model) fitList(position int) {
 	}
 
 	l := m.layout()
+	if m.active == playersTab {
+		p.top = l.Top
+		return
+	}
 	var archive []quake.Game
 	if m.active == demosTab {
 		archive = m.demos.archive.Games
@@ -62,10 +66,9 @@ func (m *Model) fitList(position int) {
 func (m *Model) selectListRow(cursor int) {
 	switch m.active {
 	case serverTab:
-		m.servers.playerTop = 0
-		m.servers.selectServer(cursor)
+		m.servers.moveTo(cursor)
 	case playersTab:
-		m.players.selectPlayer(cursor)
+		m.players.cursor = cursor
 	case demosTab:
 		m.demos.cursor = cursor
 	}
@@ -90,7 +93,6 @@ func (m *Model) fitPlayers(delta int) {
 		m.servers.scroll(delta, rows)
 		return
 	case playersTab:
-		m.players.scroll(delta, rows)
 		return
 	}
 
@@ -124,6 +126,9 @@ func (m *Model) pageStep(direction int) int {
 	if m.active == demosTab {
 		return m.demoPageStep(direction)
 	}
+	if m.active == playersTab {
+		return direction * m.layout().Rows
+	}
 	return m.serverPageStep(direction)
 }
 
@@ -146,7 +151,7 @@ func (m *Model) demoPageStep(direction int) int {
 	return min(size, last-d.cursor)
 }
 
-// Both server lists can change preview height as the selection moves.
+// A server can have a taller preview than the previous selection.
 func (m *Model) serverPageStep(direction int) int {
 	p, size := m.pane(m.active), m.layout().Rows
 	target := max(0, min(p.cursor+direction*size, m.count()-1))

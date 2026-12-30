@@ -9,7 +9,6 @@ import (
 
 type playerList struct {
 	pane
-	serverRoster
 	rows  []quake.ActivePlayer
 	query string
 }
@@ -24,17 +23,16 @@ func (l *playerList) refreshRows(data browser.ServerSnapshot) {
 	l.rows = data.Players(l.query)
 	if len(l.rows) == 0 {
 		l.pane = pane{}
-		l.serverRoster = serverRoster{}
 		return
 	}
 
 	if len(old) > 0 {
 		l.restoreSelection(old[l.cursor])
 	}
-	l.ranked = l.rows[l.cursor].Server.RankedPlayers()
 }
 
-// Names can repeat across servers. Frags, ping and team can change.
+// Names can repeat across servers, and a player's frags, ping and team
+// can all change between refreshes.
 func (l *playerList) restoreSelection(selected quake.ActivePlayer) {
 	index := slices.IndexFunc(l.rows, func(p quake.ActivePlayer) bool {
 		return p.Name == selected.Name &&
@@ -42,18 +40,6 @@ func (l *playerList) restoreSelection(selected quake.ActivePlayer) {
 	})
 	if index < 0 {
 		index = min(l.cursor, len(l.rows)-1)
-		if l.rows[index].Server.Address != selected.Server.Address {
-			l.playerTop = 0
-		}
 	}
 	l.cursor = index
-}
-
-func (l *playerList) selectPlayer(cursor int) {
-	server := l.rows[cursor].Server
-	if server != l.rows[l.cursor].Server {
-		l.playerTop = 0
-		l.ranked = server.RankedPlayers()
-	}
-	l.cursor = cursor
 }

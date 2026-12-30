@@ -21,12 +21,12 @@ func TestPlayersTab(t *testing.T) {
 	view := ansi.Strip(m.View().Content)
 	tabs := strings.TrimSpace(viewLine(m, 0))
 	if tabs != "Servers  [Players]  Demos" || m.count() != 3 ||
-		!strings.Contains(previewText(m), "Duel") {
+		!strings.Contains(viewLine(m, 4), "Duel") {
 		t.Fatalf("expected players across all modes:\n%s", view)
 	}
 
-	header := strings.Join(strings.Fields(viewLine(m, 2)), " ")
-	if header != "│ Player Map Tag Status │" {
+	header := strings.Join(strings.Fields(viewLine(m, 3)), " ")
+	if header != "║ Player Map Mode Team Frags Ping Server ║" {
 		t.Fatalf("player header: %s", header)
 	}
 
@@ -48,7 +48,7 @@ func TestPlayerSearch(t *testing.T) {
 	send(m, tea.PasteMsg{Content: "kim dm3"})
 	press(m, tea.KeyEnter)
 	if m.count() != 1 || m.selectedServer().Name != "South" ||
-		!strings.Contains(previewText(m), "Kim") {
+		!strings.Contains(viewLine(m, 4), "> Kim") {
 		t.Errorf("player search:\n%s", m.View().Content)
 	}
 
@@ -67,84 +67,60 @@ func TestPlayerSearch(t *testing.T) {
 	}
 }
 
-func TestPlayerPreviewMatchesServerSize(t *testing.T) {
+func TestPlayersDirectoryLayout(t *testing.T) {
 	m, _ := serverModesModel(t)
-	for _, height := range []int{12, 24, 32} {
-		m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
-		for _, mode := range demoModes {
-			m.search(mode)
-			want := previewText(m)
-			press(m, '2')
-			m.search(mode)
-			if want == "" || previewText(m) != want {
-				t.Fatalf("preview mismatch for %s at 80x%d",
-					mode, height)
+	press(m, '2')
+	for _, w := range []int{44, 79, 80, 120, 160} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 24})
+		press(m, tea.KeyHome)
+		if m.layout().Rows != 16 {
+			t.Errorf("expected a padded table at %d", w)
+		}
+		for range m.count() {
+			line := viewLine(m, 4+m.players.cursor)
+			p := m.players.rows[m.players.cursor]
+			if !strings.Contains(line, p.Server.Name) ||
+				!strings.Contains(line, p.Server.Map) ||
+				!strings.Contains(line, "> "+p.Name) {
+				t.Fatalf("wrong player at %d: %s", w, line)
 			}
-			press(m, '1')
+			press(m, tea.KeyDown)
 		}
 	}
 }
 
-func TestPlayersShowFullServerPreview(t *testing.T) {
+func TestPlayersShowSelectedServer(t *testing.T) {
 	m, src := newTestModel(t)
 	server := &src.servers[0]
 	server.Match = scoreboardMatch()
 	server.Map, server.Mode, server.Tag = "dm2", "4on4", "mix"
-	server.Status = "9 min left"
+	server.Name = "Fartshaker SA Antilag #1 (red vs. blue)"
+	server.Capacity = 8
 	press(m, 'r')
-	want := previewText(m)
-
 	press(m, '2')
 	m.search("last")
-	got := previewText(m)
-	if m.count() != 1 || got != want {
-		t.Fatalf("server preview changed after player search:\n%s", got)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	row := viewLine(m, 4)
+	for _, want := range []string{
+		"4on4 mix", "dm2", "Fartshaker SA Antilag #1", "3/8", "> Last",
+	} {
+		if !strings.Contains(row, want) {
+			t.Fatalf("missing %q on row: %s", want, row)
+		}
+	}
+	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
+	if !strings.Contains(viewLine(m, 6), "Fartshaker SA Antilag #1") ||
+		strings.Contains(m.View().Content, "red vs.") {
+		t.Fatal("expected the shortened name on the bottom border")
 	}
 
 	m.search("missing")
-	if previewText(m) != "" {
-		t.Fatal("empty search kept the previous server preview")
+	if strings.Contains(m.View().Content, "Fartshaker") {
+		t.Fatal("empty search kept the previous server")
 	}
 	press(m, tea.KeyEsc)
-	if !strings.Contains(previewText(m), "South") {
-		t.Fatal("clearing search should preview Kim's server")
-	}
-}
-
-func TestPlayerRosterScroll(t *testing.T) {
-	m, src := newTestModel(t)
-	src.servers[0].Players = scoreboardMatch().Players
-	press(m, 'r')
-	press(m, '2')
-	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	m.search("north")
-	if !strings.Contains(previewText(m), "Winner") {
-		t.Fatal("the roster should start with the highest fragger")
-	}
-
-	shift(m, tea.KeyDown)
-	send(m, tickMsg{})
-	got := previewText(m)
-	if !strings.Contains(got, "Tied") ||
-		!strings.Contains(got, "Player 2/3") ||
-		!strings.Contains(viewLine(m, 3), "> Last") {
-		t.Fatalf("lost roster scroll or selection:\n%s", got)
-	}
-
-	press(m, tea.KeyDown)
-	if !strings.Contains(viewLine(m, 4), "> Tied") ||
-		previewText(m) != got {
-		t.Fatal("switching players on one server changed the preview")
-	}
-
-	press(m, '1')
-	if !strings.Contains(previewText(m), "Winner") {
-		t.Fatal("scrolling in Players changed the Servers roster")
-	}
-	press(m, '2')
-	shift(m, tea.KeyDown)
-	if !strings.Contains(previewText(m), "Last") {
-		t.Fatal("could not scroll to the last player")
+	if !strings.Contains(viewLine(m, 4), "South") {
+		t.Fatal("clearing search should show Kim's server")
 	}
 }
 
@@ -161,7 +137,7 @@ func TestPlayersShareServerRefresh(t *testing.T) {
 		{Name: "Ada", Frags: 15}, {Name: "Aaron"},
 	}
 	m.Update(fetch())
-	preview := previewText(m)
+	preview := ansi.Strip(m.View().Content)
 	if m.players.cursor != 2 || m.selectedServer().Name != "North" ||
 		!strings.Contains(preview, "Ada") ||
 		!strings.Contains(preview, "Aaron") ||
@@ -171,7 +147,7 @@ func TestPlayersShareServerRefresh(t *testing.T) {
 
 	src.servers[0].Players = []quake.Player{{Name: "Zed"}}
 	send(m, tickMsg{})
-	if m.count() != 3 || !strings.Contains(previewText(m), "Zed") {
+	if m.count() != 3 || !strings.Contains(m.View().Content, "Zed") {
 		t.Error("Players did not refresh on the server timer")
 	}
 
@@ -226,7 +202,7 @@ func TestEmptyPlayersAndRetry(t *testing.T) {
 	press(m, 'r')
 	view := m.View().Content
 	if m.count() != 0 || !strings.Contains(view, "No players.") ||
-		previewText(m) != "" {
+		!strings.Contains(view, "╔") || !strings.Contains(view, "╝") {
 		t.Error("expected empty Players view after retry")
 	}
 
@@ -251,19 +227,26 @@ func TestPlayerScrolling(t *testing.T) {
 
 	for _, w := range []int{44, 80, 120} {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 12})
-		last := viewLine(m, 2+m.layout().Rows)
+		lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+		blank := "║" + strings.Repeat(" ", w-2) + "║"
+		if lines[2] != blank || lines[8] != blank || lines[10] != "" {
+			t.Fatalf("missing spacing at width %d", w)
+		}
+		last := lines[7]
 		if !strings.Contains(last, "> Player39") ||
-			!strings.Contains(previewText(m), "Ada") {
-			t.Fatalf("unexpected player or roster at width %d", w)
+			!strings.Contains(last, "North") {
+			t.Fatalf("unexpected player or server at width %d", w)
 		}
 	}
 
+	want := m.players.cursor - m.layout().Rows
 	press(m, tea.KeyPgUp)
-	if !strings.Contains(viewLine(m, 3), "> Player37") {
-		t.Error("page up should use the upper pane height")
+	if m.players.cursor != want ||
+		!strings.Contains(m.View().Content, "> Player35") {
+		t.Error("page up should use the directory height")
 	}
 	press(m, tea.KeyHome)
-	if !strings.Contains(viewLine(m, 3), "> Ada") {
+	if !strings.Contains(viewLine(m, 4), "> Ada") {
 		t.Error("home should return to the first player")
 	}
 }

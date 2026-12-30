@@ -7,37 +7,61 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+type frame struct {
+	lipgloss.Style
+	lipgloss.Border
+}
+
 var (
-	accent    = lipgloss.Color("#78BFB6")
-	highlight = lipgloss.NewStyle().Bold(true).Foreground(accent)
-	muted     = lipgloss.NewStyle().Foreground(lipgloss.Color("#8793A1"))
-	warning   = lipgloss.Color("#E58A80")
-	border    = lipgloss.NewStyle().Foreground(accent)
+	accent         = lipgloss.Color("#78BFB6")
+	bold           = lipgloss.NewStyle().Bold(true)
+	badge          = bold.Foreground(lipgloss.Color("#101C23"))
+	selectedPlayer = badge.Background(accent)
+	highlight      = bold.Foreground(accent)
+
+	muted   = lipgloss.NewStyle().Foreground(lipgloss.Color("#8793A1"))
+	warning = lipgloss.Color("#E58A80")
+	border  = frame{
+		lipgloss.NewStyle().Foreground(accent), lipgloss.NormalBorder(),
+	}
+	idleCard    = frame{muted, lipgloss.NormalBorder()}
+	activeFrame = frame{highlight, lipgloss.DoubleBorder()}
 )
 
-// Labels are already styled. Leave space around each one and at least one
-// horizontal stroke between them, even when a long title needs truncating.
-func frameEdge(width int, leftCorner, left, right, rightCorner string) string {
-	start, end := border.Render(leftCorner), border.Render(rightCorner)
+func (f frame) top(width int, left, right string) string {
+	return f.edge(width, f.TopLeft, f.Top, f.TopRight, left, right)
+}
+
+func (f frame) bottom(width int, left, right string) string {
+	return f.edge(width, f.BottomLeft, f.Bottom, f.BottomRight, left, right)
+}
+
+// Measure the right label first so a long server name cannot crowd out
+// the timestamp or tag.
+func (f frame) edge(
+	width int, leftCorner, stroke, rightCorner, left, right string,
+) string {
+	start, end := f.Render(leftCorner), f.Render(rightCorner)
 	if ansi.StringWidth(right) > 0 {
 		end = " " + ansi.Truncate(right, width-6, "...") +
-			border.Render(" ─"+rightCorner)
+			f.Render(" "+stroke+rightCorner)
 	}
 
 	room := width - 5 - ansi.StringWidth(end)
 	if room > 0 && ansi.StringWidth(left) > 0 {
-		start = border.Render(leftCorner+"─ ") +
+		start = f.Render(leftCorner+stroke+" ") +
 			ansi.Truncate(left, room, "...") +
 			" "
 	}
 
 	fill := strings.Repeat(
-		"─", width-ansi.StringWidth(start)-ansi.StringWidth(end),
+		stroke, width-ansi.StringWidth(start)-ansi.StringWidth(end),
 	)
-	return start + border.Render(fill) + end
+	return start + f.Render(fill) + end
 }
 
-// fit measures display cells, including wide glyphs and excluding ANSI styles.
+// Counting bytes or runes would misalign columns for wide names or
+// labels containing ANSI styles.
 func fit(s string, w int) string {
 	if w <= 0 {
 		return ""
@@ -52,6 +76,11 @@ func alignEnds(left, right string, width int) string {
 		return fit(left, width)
 	}
 	return fit(left, n) + right
+}
+
+func (f frame) row(content string) string {
+	edge := f.Render(f.Left)
+	return edge + " " + content + " " + edge
 }
 
 func framed(content string) string {

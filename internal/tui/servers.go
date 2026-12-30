@@ -16,33 +16,24 @@ type serverFeed struct {
 
 type serverList struct {
 	pane
-	serverRoster
-	rows  []quake.Server
-	query string
-}
-
-// Each tab keeps its own scroll position in the server's full roster.
-type serverRoster struct {
+	rows      []quake.Server
+	query     string
 	ranked    []quake.Player
 	playerTop int
 }
 
-func (r *serverRoster) scroll(delta, rows int) {
-	r.playerTop = max(0, min(r.playerTop+delta, len(r.ranked)-rows))
+func (l *serverList) scroll(delta, rows int) {
+	l.playerTop = max(0, min(l.playerTop+delta, len(l.ranked)-rows))
 }
 
 func (m *Model) selectedServer() *quake.Server {
 	if !m.active.usesServerFeed() || m.count() == 0 {
 		return nil
 	}
-	return m.serverAt(m.pane(m.active).cursor)
-}
-
-func (m *Model) serverAt(cursor int) *quake.Server {
 	if m.active == playersTab {
-		return m.players.rows[cursor].Server
+		return m.players.rows[m.players.cursor].Server
 	}
-	return &m.servers.rows[cursor]
+	return &m.servers.rows[m.servers.cursor]
 }
 
 func (m *Model) updateServers(data browser.ServerSnapshot) {
@@ -73,7 +64,14 @@ func (l *serverList) refreshRows(data browser.ServerSnapshot) {
 	l.selectServer(max(0, cursor))
 }
 
-// Rank once when the selection or source data changes, never during drawing.
+func (l *serverList) moveTo(cursor int) {
+	if cursor != l.cursor {
+		l.playerTop = 0
+		l.selectServer(cursor)
+	}
+}
+
+// Redrawing on each keystroke should not sort the same roster again.
 func (l *serverList) selectServer(cursor int) {
 	l.cursor = cursor
 	l.ranked = nil

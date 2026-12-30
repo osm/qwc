@@ -119,7 +119,7 @@ var (
 // before scrolling so the arrows switch players while j and k scroll.
 var scopes = [...][]group{
 	ServerList: {{ToggleEmpty}, watch, list, roster, scroll, jumps, common},
-	PlayerList: {watch, list, roster, scroll, jumps, common},
+	PlayerList: {watch, list, scroll, jumps, common},
 	DemoList: {
 		{Download, PlayDemo, ShowStats, PreviousMode, NextMode},
 		list, roster, scroll, common,

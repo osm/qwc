@@ -12,7 +12,7 @@ import (
 
 func TestPageKeysInLists(t *testing.T) {
 	m, src := newTestModel(t)
-	for i := range 12 {
+	for i := range 24 {
 		s := src.servers[0]
 		s.Name = fmt.Sprintf("Test%02d", i)
 		s.Address = s.Name + ":1"
@@ -54,34 +54,32 @@ func TestDemoPagingAcrossDates(t *testing.T) {
 	}
 }
 
-func TestPagingIntoLargerRosters(t *testing.T) {
+func TestPlayersPageByFixedHeightAcrossModes(t *testing.T) {
 	m, src := newTestModel(t)
+	press(m, '2')
+	rows := m.layout().Rows
 	src.servers = nil
-	for i := range 3 {
+	for i := range 2 * rows {
 		s := quake.Server{Address: fmt.Sprintf("host:%d", i)}
 		s.Mode = "4on4"
-		if i == 1 {
+		if i >= rows {
 			s.Mode = "1on1"
 		}
-		for j := range 9 {
-			p := quake.Player{Name: fmt.Sprintf("p%d%d", i, j)}
-			s.Players = append(s.Players, p)
-		}
+		s.Players = []quake.Player{{Name: fmt.Sprintf("p%02d", i)}}
 		src.servers = append(src.servers, s)
 	}
 	press(m, 'r')
 	press(m, '2')
 
-	m.moveTo(17)
+	m.moveTo(rows - 1)
 	press(m, tea.KeyPgDown)
-	if m.players.top > 18 || m.players.cursor < 18 {
-		t.Fatal("page down skipped the first 4on4 player")
+	if m.layout().Rows != rows || m.position() != 2*rows-1 {
+		t.Fatal("page down changed the page size on entering a duel")
 	}
 
-	m.moveTo(9)
 	press(m, tea.KeyPgUp)
-	if m.players.top+m.layout().Rows <= 8 || m.players.cursor > 8 {
-		t.Fatal("page up skipped the last 4on4 player")
+	if m.position() != rows-1 {
+		t.Fatal("page up did not return to the same player")
 	}
 }
 
@@ -188,14 +186,14 @@ func TestDemoPagingAcrossBatches(t *testing.T) {
 func TestRosterPaging(t *testing.T) {
 	m, src := newTestModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
-	players := make([]quake.Player, 12)
+	players := make([]quake.Player, 24)
 	for i := range players {
 		players[i].Name = fmt.Sprintf("A%02d", i)
 	}
 	src.servers[0].Players = players
 	press(m, 'r')
 
-	for _, tab := range "123" {
+	for _, tab := range "13" {
 		press(m, tab)
 		if tab == '3' {
 			m.demos.archive.Games[1].Players = players
@@ -217,7 +215,7 @@ func TestRosterPaging(t *testing.T) {
 
 func rosterPosition(m *Model) int {
 	r := m.list().Roster
-	if r.Cursor >= 0 {
+	if m.active == demosTab {
 		return r.Cursor
 	}
 	return r.Top

@@ -89,19 +89,16 @@ func TestServerPreviewTeamColumn(t *testing.T) {
 	s.Teams = []quake.Team{{Name: "blue"}}
 	press(m, 'r')
 
-	for _, tab := range []rune{'1', '2'} {
-		press(m, tab)
-		preview := previewText(m)
-		header := strings.Join(strings.Fields(preview), " ")
-		if !strings.Contains(header, "Player Team Ping Frags") ||
-			!strings.Contains(header, "Ada blue") {
-			t.Fatalf("missing team on tab %c:\n%s", tab, preview)
-		}
+	preview := previewText(m)
+	header := strings.Join(strings.Fields(preview), " ")
+	if !strings.Contains(header, "Player Team Ping Frags") ||
+		!strings.Contains(header, "Ada blue") {
+		t.Fatalf("missing team on server tab:\n%s", preview)
+	}
 
-		press(m, tea.KeyDown)
-		if !strings.Contains(previewText(m), "Team") {
-			t.Error("unnamed team removed the Team column")
-		}
+	press(m, tea.KeyDown)
+	if !strings.Contains(previewText(m), "Team") {
+		t.Error("unnamed team removed the Team column")
 	}
 }
 
@@ -297,9 +294,8 @@ func TestShortcutsOnlyBelowFrame(t *testing.T) {
 
 		for _, height := range []int{24, 32} {
 			m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
-			content, _, _ := strings.Cut(
-				ansi.Strip(m.View().Content), "└─",
-			)
+			view := ansi.Strip(m.View().Content)
+			content := view[:strings.LastIndex(view, "\n")]
 			for _, hint := range []string{
 				"[v] spectate", "[t] qtv", "[w] web",
 				"[c] copy", "[d] download", "[o] play",
@@ -318,7 +314,7 @@ func TestShortcutsOnlyBelowFrame(t *testing.T) {
 
 func TestDividerSpacing(t *testing.T) {
 	m, _ := newTestModel(t)
-	for _, tab := range []rune{'1', '2', '3'} {
+	for _, tab := range []rune{'1', '3'} {
 		press(m, tab)
 		for _, size := range [][2]int{{44, 12}, {80, 24}, {80, 32}} {
 			m.Update(

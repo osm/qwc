@@ -49,16 +49,29 @@ func (v List) render(width, height int, l Layout, hidden bool) string {
 	lines := make([]string, height)
 
 	if !hidden {
-		rule := strings.Repeat("─", frameWidth-2)
 		lines[0] = indent + "  " + v.heading(l.Width)
-		lines[1] = indent + border.Render("┌"+rule+"┐")
-		lines[height-2] = indent + border.Render("└"+rule+"┘")
 		lines[height-1] = indent + "  " +
 			lipgloss.PlaceHorizontal(
 				l.Width, lipgloss.Right, v.footer(l.Width),
 			)
 	}
 
+	if v.Tab == Players {
+		v.Top = l.Top
+		body := lines[1 : height-1]
+		if len(v.Players) == 0 {
+			v.drawEmpty(body, indent, l.Width)
+		} else {
+			for i, line := range v.playerTable(frameWidth, l.Rows) {
+				body[i] = indent + line
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	if !hidden {
+		lines[1] = indent + border.top(frameWidth, "", "")
+		lines[height-2] = indent + border.bottom(frameWidth, "", "")
+	}
 	split := height - 2 - l.preview
 	v.drawRows(lines[2:split], indent, l.Width, hidden)
 	if !hidden && l.preview > 0 {
@@ -66,6 +79,23 @@ func (v List) render(width, height int, l Layout, hidden bool) string {
 	}
 
 	return strings.Join(lines, "\n")
+}
+
+func (v List) drawEmpty(lines []string, indent string, width int) {
+	f, padding := border, 0
+	if v.Tab == Players {
+		f, padding = activeFrame, 1
+		lines = lines[:len(lines)-1] // Gap above the actions.
+	}
+	lines[0] = indent + f.top(width+4, "", "")
+	lines[len(lines)-1] = indent + f.bottom(width+4, "", "")
+	body := lines[1 : len(lines)-1]
+	if v.ShowEmptyHint {
+		v.drawEmptyHint(body[padding:len(body)-padding], width)
+	}
+	for i, line := range body {
+		body[i] = indent + f.row(fit(line, width))
+	}
 }
 
 func (v List) drawRows(lines []string, indent string, width int, hidden bool) {

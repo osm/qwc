@@ -450,7 +450,10 @@ func TestResponsiveViews(t *testing.T) {
 				}
 			}
 
-			if (k == '1' || k == '2') &&
+			if k == '2' && !strings.Contains(lines[3], "Server") {
+				t.Error("missing player server column")
+			}
+			if k == '1' &&
 				(!strings.Contains(v.Content, "Frags") ||
 					!strings.Contains(v.Content, "├─")) {
 				t.Error("missing server roster pane")

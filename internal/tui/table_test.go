@@ -82,14 +82,13 @@ func checkNoServers(t *testing.T, m *Model) {
 func TestEmptyListMessages(t *testing.T) {
 	m, _ := newTestModel(t)
 
-	check := func(want string) {
+	check := func(want, edge string, row int) {
 		t.Helper()
 		view := ansi.Strip(m.View().Content)
 		lines := strings.Split(view, "\n")
-		expected := "│" + strings.Repeat(" ", m.width-len(want)-3) +
-			want +
-			" │"
-		if lines[m.height-3] != expected ||
+		gap := strings.Repeat(" ", m.width-len(want)-3)
+		expected := edge + gap + want + " " + edge
+		if lines[row] != expected ||
 			strings.Count(view, "No ") != 1 {
 			t.Fatalf(
 				"expected %q in bottom right corner:\n%s",
@@ -100,15 +99,18 @@ func TestEmptyListMessages(t *testing.T) {
 
 	press(m, '2')
 	m.search("unknown")
-	check("No players.  [esc] clear search")
+	check("No players.  [esc] clear search", "║", m.height-5)
+	if viewLine(m, m.height-2) != "" {
+		t.Fatal("expected a gap above the player actions")
+	}
 
 	press(m, '3')
 	m.demos.archive.Games = nil
-	check("No demos.")
+	check("No demos.", "│", m.height-3)
 	m.demos.archive.Query = "unknown"
-	check("No demos.  [esc] clear search")
+	check("No demos.  [esc] clear search", "│", m.height-3)
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	check("No demos.")
+	check("No demos.", "│", m.height-3)
 }
 
 func TestListBorders(t *testing.T) {
@@ -215,7 +217,7 @@ func checkScrollEdges(t *testing.T, m *Model, first, last string) {
 }
 
 func TestListScrollEdges(t *testing.T) {
-	m, src := newTestModel(t)
+	m, _ := newTestModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
 	checkScrollEdges(t, m, "│", "│")
 	press(m, 'e')
@@ -223,22 +225,6 @@ func TestListScrollEdges(t *testing.T) {
 	press(m, tea.KeyEnd)
 	checkScrollEdges(t, m, "^", "│")
 
-	src.servers[0].Players = scoreboardMatch().Players
-	press(m, 'r')
-	press(m, '2')
-	checkScrollEdges(t, m, "│", "v")
-	press(m, tea.KeyDown)
-	press(m, tea.KeyDown)
-	checkScrollEdges(t, m, "^", "v")
-	press(m, tea.KeyEnd)
-	checkScrollEdges(t, m, "^", "│")
-
-	m.search("kim")
-	checkScrollEdges(t, m, "│", "│")
-	press(m, tea.KeyEsc)
-	checkScrollEdges(t, m, "│", "v")
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	checkScrollEdges(t, m, "│", "│")
 }
 
 func TestSearchBelowFrame(t *testing.T) {

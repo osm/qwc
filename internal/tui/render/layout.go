@@ -2,7 +2,14 @@ package render
 
 import "github.com/osm/qwc/internal/quake"
 
+// Two borders, a heading and a blank line at each end of the roster.
+const rosterFrameRows = 5
+
+// Each roster leaves a blank line before the next card or the actions.
+func rosterCapacity(height int) int { return height - rosterFrameRows - 1 }
+
 type Layout struct {
+	Top                  int
 	Width, Rows, preview int
 	dividerGap           int
 }
@@ -20,6 +27,14 @@ func (d DialogLayout) ClampScroll(position int) int {
 func TooSmall(width, height int) bool { return width < 44 || height < 12 }
 
 func (v List) Layout(width, height int) Layout {
+	if v.Tab == Players && !TooSmall(width, height) {
+		w, rows := min(width, 140), rosterCapacity(height-2)
+		top := min(v.Top, v.Cursor, len(v.Players)-rows)
+		return Layout{
+			Width: w - 4, Rows: rows,
+			Top: max(0, top, v.Cursor-rows+1),
+		}
+	}
 	if s := v.SelectedServer; s != nil {
 		return MeasureList(width, height, s.PlayerFormat(), true)
 	}
