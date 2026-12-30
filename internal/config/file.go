@@ -10,8 +10,7 @@ import (
 	"time"
 )
 
-// Read the starter file first so a partial config inherits the same defaults
-// as a fresh installation. Paths are literal apart from a leading ~/.
+// A partial config should inherit the same defaults as a fresh installation.
 func readSettings(path, defaults string) (Config, bool, error) {
 	var cfg Config
 	if err := cfg.read(strings.NewReader(defaults)); err != nil {
@@ -33,8 +32,8 @@ func readSettings(path, defaults string) (Config, bool, error) {
 	return cfg, true, nil
 }
 
-// The first word is the key. Keep the rest of the line intact so paths
-// can contain spaces and literal # characters without shell quoting.
+// Split only once so paths can contain spaces and literal # characters
+// without shell quoting.
 func (cfg *Config) read(r io.Reader) error {
 	scanner := bufio.NewScanner(r)
 	for line := 1; scanner.Scan(); line++ {
@@ -72,6 +71,8 @@ func (cfg *Config) applySetting(key, value string, line int) error {
 		return cfg.addBinding(value, line)
 	case "demo_dir":
 		cfg.DemoDir = value
+	case "exclude_demo_server":
+		cfg.ExcludedDemoServers = append(cfg.ExcludedDemoServers, value)
 	case "client":
 		cfg.Client = value
 	case "games_key":
@@ -103,7 +104,8 @@ func (cfg *Config) addBinding(value string, line int) error {
 	return nil
 }
 
-// Leave existing files alone and keep flags and environment overrides out.
+// Use the original template so one-off overrides never become permanent.
+// Exclusive creation protects edits if two instances start together.
 func writeDefaults(path, defaults string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err

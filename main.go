@@ -40,7 +40,7 @@ func run(cfg config.Config, options ...tea.ProgramOption) error {
 		return err
 	}
 
-	client := hub.New(cfg.GamesKey)
+	client := hub.New(cfg.GamesKey, cfg.ExcludedDemoServers...)
 	links := launcher.New(cfg.Client)
 	demos := demo.Store{Dir: cfg.DemoDir, Download: client.DownloadDemo}
 	home, _ := os.UserHomeDir()

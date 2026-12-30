@@ -1,4 +1,5 @@
-// Package hub implements the two read APIs used by hub.quakeworld.nu.
+// Package hub translates the Hub's server, archive and KTX responses
+// so callers can work with the same Quake types across all three.
 package hub
 
 import (
@@ -16,8 +17,9 @@ import (
 )
 
 type Client struct {
-	http     *http.Client
-	gamesKey string
+	http             *http.Client
+	gamesKey         string
+	demoServerFilter string
 }
 
 const (
@@ -27,17 +29,19 @@ const (
 	maxBody = 8 << 20
 )
 
-func New(gamesKey string) *Client {
+func New(gamesKey string, excludedDemoServers ...string) *Client {
 	return &Client{
 		http: &http.Client{
 			Timeout: 12 * time.Second,
+			// A redirect could send the key to another host.
 			CheckRedirect: func(
 				*http.Request, []*http.Request,
 			) error {
 				return http.ErrUseLastResponse
 			},
 		},
-		gamesKey: gamesKey,
+		gamesKey:         gamesKey,
+		demoServerFilter: serverExclusionFilter(excludedDemoServers),
 	}
 }
 
@@ -81,7 +85,8 @@ func (c *Client) jsonRequest(
 	return req, nil
 }
 
-// Omit search terms and other URL parameters from error messages.
+// A url.Error includes the full query, which can expose a player's
+// search terms in screenshots or bug reports.
 func requestError(req *http.Request, err error) error {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
@@ -108,6 +113,8 @@ func decodeResponse(resp *http.Response, list bool, dest any) error {
 		return fmt.Errorf("response exceeds %d MiB", maxBody>>20)
 	}
 
+	// JSON null decodes into a nil slice and would clear the list
+	// just like a successful refresh with no matches.
 	if list && !bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
 		return errors.New("expected a JSON list")
 	}
@@ -117,8 +124,8 @@ func decodeResponse(resp *http.Response, list bool, dest any) error {
 	return nil
 }
 
-// Keep already translated API text on one line and prevent it from issuing
-// terminal commands. Raw Quake font fields use decodeQuakeText instead.
+// Control characters can move the terminal cursor. Raw Quake text needs
+// decoding first because some digits occupy those same character codes.
 func clean(s string) string {
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {

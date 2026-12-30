@@ -18,7 +18,7 @@ func TestFirstRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Only qwc.conf is a settings file.
+	// An unrelated file called config must not suppress first-run setup.
 	if err := os.WriteFile(
 		filepath.Join(dir, "config"), []byte("unrelated file"), 0600,
 	); err != nil {
@@ -116,6 +116,20 @@ func TestPartialConfigInheritsGamesKey(t *testing.T) {
 	}
 }
 
+func TestExcludedDemoServers(t *testing.T) {
+	home := testHome(t)
+	writeSettings(t, home, `# exclude_demo_server disabled
+exclude_demo_server shaker
+exclude_demo_server   NAQW
+exclude_demo_server Arena #1
+`)
+	got := parse(t, "-demos", "-refresh=0").ExcludedDemoServers
+	want := []string{"shaker", "NAQW", "Arena #1"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("excluded demo servers = %q, want %q", got, want)
+	}
+}
+
 func checkPathFlags(t *testing.T, flags *flag.FlagSet) {
 	t.Helper()
 	for _, name := range []string{"client", "demo-dir"} {
@@ -142,7 +156,7 @@ func TestInvalidSettings(t *testing.T) {
 
 	for _, line := range []string{
 		"[qwc]", "client", "demo_dir = ~/demos", "typo here",
-		"refresh later", "refresh 999ms",
+		"refresh later", "refresh 999ms", "exclude_demo_server",
 	} {
 		if err := os.WriteFile(
 			path, []byte("# settings\n"+line), 0600,

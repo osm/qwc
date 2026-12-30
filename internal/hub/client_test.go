@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -266,6 +267,40 @@ func TestGames(t *testing.T) {
 	}
 }
 
+func TestDemoServerExclusions(t *testing.T) {
+	c := New("anonymous", "shaker", "NAQW", "Arena (EU), #1")
+	const exclude = "(server_hostname.is.null," +
+		`server_hostname.not.imatch."shaker|NAQW|Arena \\(EU\\), #1")`
+	f := quake.GameFilter{Server: "Arena", ExcludeBots: true}
+	c.http = fixture(200, "[]", func(req *http.Request) {
+		q := req.URL.Query()
+		if req.URL.Path != "/rest/v1/v1_games" {
+			if q.Has("or") {
+				t.Error("exclusions changed live servers")
+			}
+			return
+		}
+		want := []string{exclude}
+		if f.Before != nil {
+			want = []string{beforeFilter(*f.Before), exclude}
+		}
+		if !slices.Equal(q["or"], want) ||
+			q.Get("server_hostname") != "ilike.*Arena*" ||
+			q.Get("limit") != "51" {
+			t.Fatalf("unexpected demo filters: %v", q)
+		}
+	}).http
+	for _, cursor := range []*quake.GameCursor{nil, {ID: 42}} {
+		f.Before = cursor
+		if _, err := c.Games(t.Context(), f, 51); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := c.Servers(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGamesWithoutKey(t *testing.T) {
 	c := New("")
 	c.http.Transport = roundTrip(func(
@@ -273,6 +308,9 @@ func TestGamesWithoutKey(t *testing.T) {
 	) (*http.Response, error) {
 		if req.Header.Values("apikey") != nil {
 			t.Error("unexpected games key")
+		}
+		if req.URL.Query().Has("or") {
+			t.Error("unexpected demo server exclusions")
 		}
 		return &http.Response{
 			StatusCode: http.StatusOK,

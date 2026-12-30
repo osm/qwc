@@ -1,4 +1,5 @@
-// Package config resolves flags, environment variables and file settings.
+// Package config resolves settings at startup so the rest of qwc can use
+// the same values regardless of where the user supplied them.
 package config
 
 import (
@@ -10,8 +11,8 @@ import (
 	"time"
 )
 
-// Binding records a shortcut as written in the file. The keyboard layer
-// resolves the action and checks for conflicts on each screen.
+// Binding keeps the line number because only the keyboard layer knows
+// which actions can conflict on the same screen.
 type Binding struct {
 	Key, Action string
 	Line        int
@@ -24,6 +25,8 @@ type Config struct {
 	Client     string
 	DemoDir    string
 	GamesKey   string
+
+	ExcludedDemoServers []string
 }
 
 func Parse(
@@ -57,7 +60,7 @@ func Parse(
 func (file Config) withFlags(
 	flags *flag.FlagSet, args []string,
 ) (Config, error) {
-	cfg := Config{Bindings: file.Bindings}
+	cfg := file
 	flags.DurationVar(
 		&cfg.Refresh, "refresh", file.Refresh,
 		"server refresh (0 = off)",

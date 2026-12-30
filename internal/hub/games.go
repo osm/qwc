@@ -35,6 +35,10 @@ func (c *Client) Games(
 	ctx context.Context, filter quake.GameFilter, limit int,
 ) ([]quake.Game, error) {
 	params := gameParams(filter)
+	if c.demoServerFilter != "" {
+		// Add a separate OR group so the page cursor still applies.
+		params.Add("or", c.demoServerFilter)
+	}
 	params.Set("limit", strconv.Itoa(limit))
 
 	var records []gameRecord
@@ -47,6 +51,23 @@ func (c *Client) Games(
 		games = append(games, record.game())
 	}
 	return games, nil
+}
+
+// Match literal fragments case-insensitively and keep unnamed servers.
+// Quote the fragments for the regex, then the whole value for PostgREST.
+func serverExclusionFilter(names []string) string {
+	var patterns []string
+	for _, name := range names {
+		if name != "" {
+			patterns = append(patterns, regexp.QuoteMeta(name))
+		}
+	}
+	if len(patterns) == 0 {
+		return ""
+	}
+	pattern := strconv.Quote(strings.Join(patterns, "|"))
+	return "(server_hostname.is.null,server_hostname.not.imatch." +
+		pattern + ")"
 }
 
 func gameParams(f quake.GameFilter) url.Values {
@@ -77,7 +98,8 @@ func gameParams(f quake.GameFilter) url.Values {
 	return params
 }
 
-// Resolve equal timestamps by ID so new matches cannot shift a page.
+// An offset would shift as new games arrive. The ID also distinguishes
+// games that share a timestamp across a page boundary.
 func beforeFilter(cursor quake.GameCursor) string {
 	stamp := cursor.Time.UTC().Format(time.RFC3339Nano)
 	const filter = "(timestamp.lt.%s,and(timestamp.eq.%s,id.lt.%d))"
@@ -86,7 +108,7 @@ func beforeFilter(cursor quake.GameCursor) string {
 
 func addRosterFilters(params url.Values, f quake.GameFilter) {
 	if f.ExcludeBots {
-		// Filter before pagination to keep pages full.
+		// Filtering locally could make a short page look like the end.
 		params.Set("players", `not.cs.[{"is_bot":true}]`)
 	}
 	if len(f.Teams) > 0 {
@@ -97,8 +119,8 @@ func addRosterFilters(params url.Values, f quake.GameFilter) {
 	}
 }
 
-// Postgres array and text search terms need their own quoting before
-// the HTTP client applies URL escaping.
+// URL escaping alone leaves commas and quotes meaningful to Postgres
+// after the server decodes the query.
 func teamNamesFilter(teams []string) string {
 	names := make([]string, len(teams))
 	for i, team := range teams {
