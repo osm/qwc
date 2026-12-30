@@ -8,5 +8,7 @@ go build .
 ./qwc
 ```
 
+Run `./qwc -local-demos` to browse your local demo archive offline.
+
 On first run, qwc copies [qwc.conf](qwc.conf) to `~/.config/qwc/qwc.conf`.
 Edit it to set up downloads, hide demos by server name or remap keys.

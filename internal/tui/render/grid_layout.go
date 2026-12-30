@@ -5,12 +5,18 @@ import "github.com/osm/qwc/internal/quake"
 type matchGrid struct {
 	servers         []quake.Server
 	games           []quake.Game
+	recordings      []quake.Recording
 	columns, height int
 }
 
-func (g matchGrid) count() int { return len(g.servers) + len(g.games) }
+func (g matchGrid) count() int {
+	return len(g.servers) + len(g.games) + len(g.recordings)
+}
 
 func (g matchGrid) playerCount(i int) int {
+	if len(g.recordings) > 0 {
+		return len(g.recordings[i].Preview().Players)
+	}
 	if len(g.games) > 0 {
 		return len(g.games[i].Players)
 	}
@@ -53,7 +59,7 @@ func (v List) measureGrid(width, height int) Layout {
 	}
 	g := matchGrid{
 		servers: v.Servers, games: v.Games, columns: cols,
-		height: height,
+		height: height, recordings: v.Recordings,
 	}
 	selected := v.Cursor / cols * cols
 	first := g.fit(selected, -1)

@@ -78,6 +78,8 @@ func TestTabShortcuts(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
 	checkFooter(t, m, "[o] play demo  [d] download  [c] copy")
 	press(m, tea.KeyTab)
+	checkFooter(t, m, "[o] play")
+	press(m, tea.KeyTab)
 	checkFooter(t, m, "[v] spectate  [t] qtv  [w] web qtv")
 }
 
@@ -90,6 +92,7 @@ func TestCustomTabShortcuts(t *testing.T) {
 		{Key: "y", Action: "copy"},
 		{Key: "i", Action: "show_empty"},
 		{Key: "u", Action: "stats"},
+		{Key: "z", Action: "sort"},
 		{Key: "l", Action: "play"}, {Key: "D", Action: "download"},
 		{Key: "h", Action: "player_up"},
 		{Key: "m", Action: "player_down"},
@@ -105,7 +108,13 @@ func TestCustomTabShortcuts(t *testing.T) {
 		t.Fatal("the hidden shortcut should still toggle empty servers")
 	}
 
-	shift(m, tea.KeyTab)
+	press(m, '4')
+	checkFooter(t, m, "[l] play  [y] copy path  [/] search  [r] rescan")
+	press(m, 'z')
+	if !strings.Contains(viewLine(m, 23), "Oldest first  [z] sort") {
+		t.Fatal("expected remapped sort key and current order")
+	}
+	press(m, '3')
 	checkFooter(t, m, "[l] play demo  [D] download  [y] copy  [u] stats")
 	press(m, 'm')
 	press(m, 'u')

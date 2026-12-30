@@ -34,6 +34,8 @@ func (v List) drawEmptyHint(lines []string, width int) {
 		)
 	case Demos:
 		hint = "No demos."
+	case LocalDemos:
+		hint = "No local demos."
 	case Players:
 		hint = "No players."
 	}

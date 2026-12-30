@@ -281,6 +281,10 @@ func TestSearchSurvivesTabs(t *testing.T) {
 	}
 
 	shift(m, tea.KeyTab)
+	if m.active != localTab {
+		t.Fatal("expected Local Demos after reverse tab")
+	}
+	shift(m, tea.KeyTab)
 	send(m, tickMsg{})
 	if s.serverCalls != 1 || m.active != demosTab ||
 		m.count() != browser.PageSize {

@@ -25,6 +25,7 @@ func testHome(t *testing.T) string {
 
 	for _, name := range []string{
 		"QWC_CLIENT", "QWC_DEMO_DIR", "QWC_GAMES_KEY",
+		"QWC_LOCAL_DEMO_DIR",
 	} {
 		t.Setenv(name, "")
 	}
@@ -83,5 +84,20 @@ func TestDefaultsAndOverrides(t *testing.T) {
 				refresh,
 			)
 		}
+	}
+}
+
+func TestLocalDemoSettings(t *testing.T) {
+	home := testHome(t)
+	writeSettings(t, home, "demo_dir dl\nlocal_demo_dir ~/old demos\n")
+	cfg := parse(t, "-local-demos")
+	if !cfg.StartLocal || cfg.StartDemos || cfg.DemoDir != "dl" ||
+		cfg.LocalDemoDir != expandHome("~/old demos", home) {
+		t.Fatal("local and download folders should be independent")
+	}
+	t.Setenv("QWC_LOCAL_DEMO_DIR", "env")
+	if parse(t).LocalDemoDir != "env" ||
+		parse(t, "-local-demo-dir=cli").LocalDemoDir != "cli" {
+		t.Fatal("expected environment and flag overrides")
 	}
 }

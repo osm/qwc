@@ -20,7 +20,8 @@ func TestPlayersTab(t *testing.T) {
 
 	view := ansi.Strip(m.View().Content)
 	tabs := strings.TrimSpace(viewLine(m, 0))
-	if tabs != "Servers  [Players]  Demos" || m.count() != 3 ||
+	if tabs != "Servers  [Players]  Hub Demos  Local Demos" ||
+		m.count() != 3 ||
 		!strings.Contains(viewLine(m, 4), "Duel") {
 		t.Fatalf("expected players across all modes:\n%s", view)
 	}
@@ -30,8 +31,14 @@ func TestPlayersTab(t *testing.T) {
 		t.Fatalf("player header: %s", header)
 	}
 
-	for _, want := range []tab{demosTab, serverTab, playersTab} {
+	for _, want := range []tab{demosTab, localTab, serverTab, playersTab} {
 		press(m, tea.KeyTab)
+		if m.active != want {
+			t.Fatalf("expected tab %v, got %v", want, m.active)
+		}
+	}
+	for _, want := range []tab{serverTab, localTab, demosTab, playersTab} {
+		shift(m, tea.KeyTab)
 		if m.active != want {
 			t.Fatalf("expected tab %v, got %v", want, m.active)
 		}

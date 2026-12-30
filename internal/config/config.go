@@ -19,12 +19,14 @@ type Binding struct {
 }
 
 type Config struct {
-	Bindings   []Binding
-	Refresh    time.Duration
-	StartDemos bool
-	Client     string
-	DemoDir    string
-	GamesKey   string
+	Bindings     []Binding
+	Refresh      time.Duration
+	StartDemos   bool
+	StartLocal   bool
+	Client       string
+	DemoDir      string
+	LocalDemoDir string
+	GamesKey     string
 
 	ExcludedDemoServers []string
 }
@@ -47,6 +49,7 @@ func Parse(
 		return Config{}, err
 	}
 	cfg.DemoDir = expandHome(cfg.DemoDir, home)
+	cfg.LocalDemoDir = expandHome(cfg.LocalDemoDir, home)
 	cfg.Client = expandHome(cfg.Client, home)
 
 	if !exists {
@@ -65,13 +68,20 @@ func (file Config) withFlags(
 		&cfg.Refresh, "refresh", file.Refresh,
 		"server refresh (0 = off)",
 	)
-	flags.BoolVar(&cfg.StartDemos, "demos", false, "start on the Demos tab")
+	flags.BoolVar(&cfg.StartDemos, "demos", false, "start on Hub Demos")
+	flags.BoolVar(
+		&cfg.StartLocal, "local-demos", false, "start on Local Demos",
+	)
 	flags.StringVar(
 		&cfg.Client, "client", "",
 		"ezQuake client executable for playback and qw:// links",
 	)
 	flags.StringVar(
 		&cfg.DemoDir, "demo-dir", "", "directory for downloaded demos",
+	)
+	flags.StringVar(
+		&cfg.LocalDemoDir, "local-demo-dir", "",
+		"local archive directory (defaults to demo-dir)",
 	)
 
 	cfg.applyEnvironment(file)
@@ -88,6 +98,9 @@ func (file Config) withFlags(
 func (cfg *Config) applyEnvironment(file Config) {
 	cfg.Client = cmp.Or(os.Getenv("QWC_CLIENT"), file.Client)
 	cfg.DemoDir = cmp.Or(os.Getenv("QWC_DEMO_DIR"), file.DemoDir)
+	cfg.LocalDemoDir = cmp.Or(
+		os.Getenv("QWC_LOCAL_DEMO_DIR"), file.LocalDemoDir,
+	)
 	cfg.GamesKey = cmp.Or(os.Getenv("QWC_GAMES_KEY"), file.GamesKey)
 }
 

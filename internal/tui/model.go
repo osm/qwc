@@ -29,6 +29,8 @@ type Options struct {
 	Bindings   keys.Bindings
 	Refresh    time.Duration
 	StartDemos bool
+	StartLocal bool
+	ScanLocal  LocalScan
 	OpenURL    func(context.Context, string) error
 	CopyText   func(context.Context, string) bool
 	Demos      app.Demos
@@ -60,6 +62,7 @@ type Model struct {
 	servers  serverList
 	players  playerList
 	demos    demoList
+	local    localList
 
 	editor  searchEditor
 	history [tabCount]searchHistory
@@ -69,6 +72,7 @@ const (
 	serverTab tab = iota
 	playersTab
 	demosTab
+	localTab
 	tabCount
 )
 
@@ -82,6 +86,8 @@ func (m *Model) pane(t tab) *pane {
 		return &m.players.pane
 	case demosTab:
 		return &m.demos.pane
+	case localTab:
+		return &m.local.pane
 	default:
 		return &m.servers.pane
 	}
@@ -91,6 +97,9 @@ func (m *Model) pane(t tab) *pane {
 func (m *Model) loadState(t tab) *loadState {
 	if t.usesServerFeed() {
 		return &m.feed.loadState
+	}
+	if t == localTab {
+		return &m.local.loadState
 	}
 	return &m.demos.loadState
 }
@@ -110,7 +119,11 @@ func New(parent context.Context, src browser.Source, opts Options) *Model {
 	}
 
 	m.demos.archive.Mode = "4on4"
-	if opts.StartDemos {
+	m.local.scan = opts.ScanLocal
+	m.local.search.Mode = "all"
+	if opts.StartLocal {
+		m.active = localTab
+	} else if opts.StartDemos {
 		m.active = demosTab
 	}
 	return m
@@ -120,6 +133,7 @@ func New(parent context.Context, src browser.Source, opts Options) *Model {
 // partial download to be removed before the process exits.
 func (m *Model) Shutdown() {
 	m.cancel()
+	m.local.worker.Wait()
 	m.desktop.close()
 	if m.transfer != nil {
 		m.transfer.CancelAndWait()
@@ -165,6 +179,8 @@ func (m *Model) handleResult(msg tea.Msg) tea.Cmd {
 		return m.refreshServers()
 	case loadedMsg:
 		return m.loaded(msg)
+	case localMsg:
+		return m.localLoaded(msg)
 	case statsMsg:
 		m.statsLoaded(msg)
 	case linkResult:
@@ -187,6 +203,8 @@ func (m *Model) count() int {
 		return len(m.players.rows)
 	case demosTab:
 		return len(m.demos.archive.Games)
+	case localTab:
+		return len(m.local.rows)
 	default:
 		return len(m.servers.rows)
 	}

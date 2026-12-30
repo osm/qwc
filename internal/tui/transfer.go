@@ -16,6 +16,12 @@ type demoFinishedMsg struct {
 }
 
 func (m *Model) requestDemo(action app.DemoAction) tea.Cmd {
+	if m.active == localTab && action == app.Play && m.count() > 0 {
+		play := m.playback.PrepareLocal(
+			m.ctx, m.demoService, m.local.selected().Path,
+		)
+		return m.openLink(play, sentToEzQuake, "Launch failed")
+	}
 	if m.transfer != nil || !m.canUseSelection() {
 		return nil
 	}

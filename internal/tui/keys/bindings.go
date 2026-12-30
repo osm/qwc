@@ -24,6 +24,7 @@ const (
 	ServerList Scope = iota
 	PlayerList
 	DemoList
+	LocalList
 	Stats
 	SearchEditor
 )
@@ -41,6 +42,7 @@ var (
 	ShowServers    = bind("1")
 	ShowPlayers    = bind("2")
 	ShowDemos      = bind("3")
+	ShowLocal      = bind("4")
 	Search         = bind("/")
 	ClearSearch    = bind("esc")
 	RosterUp       = bind("shift+up")
@@ -60,6 +62,7 @@ var (
 	Download     = bind("d")
 	PlayDemo     = bind("o")
 	ShowStats    = bind("enter")
+	SortLocal    = bind("s")
 
 	// Player stats
 	PreviousPlayer = bind("up", "shift+up")
@@ -102,7 +105,7 @@ var (
 var (
 	list = group{
 		NextTab, PreviousTab, ShowServers, ShowPlayers, ShowDemos,
-		Search, ClearSearch, Copy,
+		ShowLocal, Search, ClearSearch, Copy,
 	}
 	roster = group{RosterUp, RosterDown, RosterPageUp, RosterPageDown}
 	grid   = group{Left, Right}
@@ -128,6 +131,10 @@ var scopes = [...][]group{
 	DemoList: {
 		{Download, PlayDemo, ShowStats, PreviousMode, NextMode},
 		list, grid, roster, scroll, common,
+	},
+	LocalList: {
+		{PlayDemo, SortLocal, PreviousMode, NextMode},
+		list, grid, roster, scroll, jumps, common,
 	},
 	Stats: {
 		{PreviousPlayer, NextPlayer, Back}, scroll, jumps, common,

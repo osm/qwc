@@ -38,6 +38,8 @@ func (m *Model) fitSelection(position int) {
 	cursor := max(0, min(position, m.count()-1))
 	if m.active == serverTab {
 		m.servers.moveTo(cursor)
+	} else if m.active == localTab {
+		m.local.moveTo(cursor)
 	} else {
 		p.cursor = cursor
 	}
@@ -64,6 +66,8 @@ func (m *Model) fitPlayers(delta, rows int) {
 		m.servers.scroll(delta, rows)
 	case demosTab:
 		m.demos.movePlayer(delta, rows)
+	case localTab:
+		m.local.roster.move(delta, rows)
 	}
 }
 

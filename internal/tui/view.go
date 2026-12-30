@@ -56,6 +56,13 @@ func (m *Model) list() render.List {
 		load.pending == nil && load.err == nil
 
 	v.Shortcuts = m.shortcuts()
+	if m.active == localTab {
+		order := "Newest first"
+		if m.local.search.OldestFirst {
+			order = "Oldest first"
+		}
+		v.SortHint = order + "  " + m.hint(keys.SortLocal, "sort")
+	}
 	if len(v.Games) > 0 {
 		stats := m.hint(keys.ShowStats, "stats")
 		v.Shortcuts = append(v.Shortcuts, stats)
@@ -68,6 +75,15 @@ func (m *Model) list() render.List {
 func (m *Model) listContent() render.List {
 	pane := m.pane(m.active)
 	v := render.List{Cursor: pane.cursor, Top: pane.top}
+	if m.active == localTab {
+		l := &m.local
+		v.Tab = render.LocalDemos
+		v.Recordings, v.Query = l.rows, l.search.Query
+		v.Mode, v.Modes = l.search.Mode, localModes
+		v.Roster = l.roster.view()
+		v.Remaining, v.Total = l.remaining, len(l.all)
+		return v
+	}
 	if m.active == demosTab {
 		// Until the search succeeds, the visible rows still belong
 		// to the previous query and mode.
@@ -102,6 +118,14 @@ func (m *Model) hint(action *keys.Action, label string) string {
 
 func (m *Model) shortcuts() []string {
 	hint := m.hint
+	if m.active == localTab {
+		return []string{
+			hint(keys.PlayDemo, "play"),
+			hint(keys.Copy, "copy path"),
+			hint(keys.Search, "search"),
+			hint(keys.Refresh, "rescan"),
+		}
+	}
 	if m.active == demosTab {
 		return []string{
 			hint(keys.PlayDemo, "play demo"),

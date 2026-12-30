@@ -82,9 +82,11 @@ func TestContextualKeys(t *testing.T) {
 
 func TestPlayerListKeys(t *testing.T) {
 	b := Bindings{}
-	for _, scope := range []Scope{ServerList, PlayerList, DemoList} {
+	lists := []Scope{ServerList, PlayerList, DemoList, LocalList}
+	for _, scope := range lists {
 		for key, want := range map[rune]*Action{
 			'1': ShowServers, '2': ShowPlayers, '3': ShowDemos,
+			'4': ShowLocal,
 		} {
 			if b.Lookup(scope, tea.KeyPressMsg{Code: key}) != want {
 				t.Errorf("wrong tab for %c in %d", key, scope)

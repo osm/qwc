@@ -18,16 +18,30 @@ type matchCard struct {
 	server, info string
 	active       bool
 	roster       Roster
+	local        bool
+	rosterOnly   bool
+	solo         *quake.SoloStats
 }
 
 func (v List) card(i int) matchCard {
 	c := matchCard{active: i == v.Cursor}
-	if v.Tab == Demos {
+	switch v.Tab {
+	case LocalDemos:
+		d := v.Recordings[i]
+		r := d.Preview()
+		c.local, c.Match, c.solo = true, r.Match, r.Solo
+		c.server, c.info = d.Filename(), localDate(d)
+		c.rosterOnly = r.Tag == "Roster"
+		c.Tag = ""
+		if len(d.Rounds) == 0 {
+			c.Tag = d.Status
+		}
+	case Demos:
 		g := v.Games[i]
 		c.Match, c.server = g.Match, serverName(g.Server)
 		c.Mode = quake.NormalizeMode(g.Mode)
 		c.info = g.Time.Local().Format(gameTimeFormat)
-	} else {
+	default:
 		s := &v.Servers[i]
 		c.Match, c.server = s.Match, serverName(s.Name)
 		c.Mode = s.PlayerFormat()
@@ -42,12 +56,22 @@ func (v List) card(i int) matchCard {
 	return c
 }
 
+func localDate(d quake.Recording) string {
+	if d.Date == "" {
+		return "Undated"
+	}
+	if d.Estimated {
+		return "≈" + d.Date
+	}
+	return d.Date
+}
+
 func (c matchCard) lines(w, rows int) []string {
 	f := idleCard
 	if c.active {
 		f = activeFrame
 	}
-	heading := c.columns("Player", "Team", "Frags", "Ping", w-6)
+	heading := c.heading(w - 6)
 	lines := f.rosterLines(w, rows, heading)
 	mapName := ansi.Truncate(cmp.Or(c.Map, "-"), w/2-2, "...")
 	title := gameLabel(c.Mode, c.Tag)
@@ -58,6 +82,9 @@ func (c matchCard) lines(w, rows int) []string {
 
 	if rows == 0 {
 		message := muted.Render("No players connected")
+		if c.local {
+			message = muted.Render("No recorded scoreboard")
+		}
 		lines[2] = f.row(lipgloss.PlaceHorizontal(
 			w-4, lipgloss.Center, message,
 		))
@@ -98,11 +125,38 @@ func gameLabel(mode, tag string) string {
 
 func (c matchCard) player(i, width int) string {
 	p := c.roster.Players[i]
+	if s := c.solo; s != nil {
+		kills := tally(s.Monsters, s.TotalMonsters)
+		secrets := tally(s.Secrets, s.TotalSecrets)
+		row := soloRow(p.Name, kills, secrets, width)
+		return playerRow(p.Colors, row, i == c.roster.Cursor)
+	}
 	team := teamName(p.Team, c.TeamColors(p))
-	line := c.columns(
-		p.Name, team, fmt.Sprint(p.Frags), fmt.Sprint(p.Ping), width,
-	)
+	frags, ping := fmt.Sprint(p.Frags), fmt.Sprint(p.Ping)
+	if c.rosterOnly {
+		frags = "-"
+	}
+	if c.local && p.Ping <= 0 {
+		ping = "-"
+	}
+	line := c.columns(p.Name, team, frags, ping, width)
 	return playerRow(p.Colors, line, i == c.roster.Cursor)
+}
+
+func (c matchCard) heading(width int) string {
+	if c.solo != nil {
+		return soloRow("Player", "Monsters", "Secrets", width)
+	}
+	return c.columns("Player", "Team", "Frags", "Ping", width)
+}
+
+func tally(count, total int) string {
+	return fmt.Sprintf("%d/%d", count, total)
+}
+
+func soloRow(name, kills, secrets string, width int) string {
+	tail := fmt.Sprintf("  %8s  %7s", kills, secrets)
+	return alignEnds(name, tail, width)
 }
 
 func (c matchCard) columns(

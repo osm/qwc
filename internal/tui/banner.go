@@ -87,6 +87,11 @@ func (m *Model) listStatus() statusBanner {
 		return statusBanner{text: "Loading older demos..."}
 	case p.pending != nil && m.active == demosTab:
 		return statusBanner{text: "Loading demos..."}
+	case p.pending != nil && m.active == localTab:
+		if m.local.all == nil {
+			return statusBanner{text: "Scanning local demos..."}
+		}
+		return statusBanner{}
 	case p.pending != nil && m.active == playersTab && m.count() == 0:
 		return statusBanner{text: "Loading players..."}
 	case p.pending != nil && m.count() == 0:

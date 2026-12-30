@@ -60,7 +60,7 @@ func (m *Model) openLink(open func() error, success, failure string) tea.Cmd {
 // A replacement query can change which match a row represents. Background
 // refreshes and older pages keep the visible selection usable.
 func (m *Model) canUseSelection() bool {
-	if m.active.usesServerFeed() {
+	if m.active != demosTab {
 		return m.count() > 0
 	}
 
@@ -71,6 +71,9 @@ func (m *Model) canUseSelection() bool {
 }
 
 func (m *Model) copySelection() tea.Cmd {
+	if m.active == localTab && m.count() > 0 {
+		return m.copyText(m.local.selected().Path)
+	}
 	if server := m.selectedServer(); server != nil {
 		return m.copyText(server.Address)
 	}

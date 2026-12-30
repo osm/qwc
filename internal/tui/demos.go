@@ -32,13 +32,17 @@ func (d *demoList) movePlayer(delta, rows int) {
 	if delta != 0 {
 		d.pendingMoves = nil
 	}
-	r := &d.roster
-	cursor := max(0, min(r.cursor+delta, len(r.ranked)-1))
-	if cursor != r.cursor {
+	if d.roster.move(delta, rows) {
 		d.stats.scroll = 0
 	}
+}
+
+func (r *demoRoster) move(delta, rows int) bool {
+	cursor := max(0, min(r.cursor+delta, len(r.ranked)-1))
+	changed := cursor != r.cursor
 	r.cursor = cursor
 	r.top = max(0, min(r.top, cursor, len(r.ranked)-rows), cursor-rows+1)
+	return changed
 }
 
 // Measure queued moves when they run. A resize during a fetch can

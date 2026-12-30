@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"flag"
@@ -43,6 +44,7 @@ func run(cfg config.Config, options ...tea.ProgramOption) error {
 	client := hub.New(cfg.GamesKey, cfg.ExcludedDemoServers...)
 	links := launcher.New(cfg.Client)
 	demos := demo.Store{Dir: cfg.DemoDir, Download: client.DownloadDemo}
+	library := demo.Library{Dir: cmp.Or(cfg.LocalDemoDir, cfg.DemoDir)}
 	home, _ := os.UserHomeDir()
 
 	model := tui.New(context.Background(), client, tui.Options{
@@ -50,6 +52,8 @@ func run(cfg config.Config, options ...tea.ProgramOption) error {
 		Bindings:   bindings,
 		Refresh:    cfg.Refresh,
 		StartDemos: cfg.StartDemos,
+		StartLocal: cfg.StartLocal,
+		ScanLocal:  library.Scan,
 		OpenURL:    links.Open,
 		CopyText:   launcher.CopyText,
 		Demos:      app.NewDemos(demos.Save, links.PlayDemo),

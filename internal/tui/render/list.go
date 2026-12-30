@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -13,19 +14,22 @@ import (
 type Tab int
 
 type List struct {
-	Tab           Tab
-	ShowEmptyHint bool
-	Mode, Query   string
-	Search        *SearchInput
-	Modes         []string
-	Shortcuts     []string
-	ClearHint     string
-	RosterHint    string
-	Cursor, Top   int
-	Servers       []quake.Server
-	Games         []quake.Game
-	Players       []quake.ActivePlayer
-	Roster        Roster
+	Tab              Tab
+	ShowEmptyHint    bool
+	Mode, Query      string
+	Search           *SearchInput
+	Modes            []string
+	Shortcuts        []string
+	ClearHint        string
+	SortHint         string
+	RosterHint       string
+	Cursor, Top      int
+	Servers          []quake.Server
+	Games            []quake.Game
+	Recordings       []quake.Recording
+	Remaining, Total int
+	Players          []quake.ActivePlayer
+	Roster           Roster
 }
 
 // A negative roster cursor hides the player highlight.
@@ -38,6 +42,7 @@ const (
 	Servers Tab = iota
 	Players
 	Demos
+	LocalDemos
 )
 
 func (v List) render(width, height int, l Layout, hidden bool) string {
@@ -96,19 +101,42 @@ func selectorLabel(label string, selected bool) string {
 }
 
 func (v List) heading(w int) string {
-	heading := selectorLabel("Servers", v.Tab == Servers) + "  " +
-		selectorLabel("Players", v.Tab == Players) + "  " +
-		selectorLabel("Demos", v.Tab == Demos)
-	if q := v.Query; v.Search == nil && q != "" && w >= 56 {
-		heading += muted.Render("    / " + q)
+	// Reserve the selected mode and a few characters of the search
+	// before choosing how much to abbreviate the tabs.
+	reserved := 0
+	if v.Tab == Demos || v.Tab == LocalDemos {
+		reserved = max(4, min(12, ansi.StringWidth(v.Mode))) + 8
 	}
-	if v.Tab != Demos {
+	query := ""
+	if v.Search == nil && v.Query != "" && w >= 56 {
+		query = "    / " + v.Query
+	}
+	room := w - reserved - min(12, ansi.StringWidth(query))
+	heading := v.tabs(room) + muted.Render(query)
+	if reserved == 0 {
 		return fit(heading, w)
 	}
+	modes := max(reserved, w-ansi.StringWidth(heading))
+	return alignEnds(heading, "  "+v.modeSelector(modes-2), w)
+}
 
-	// The active mode must stay visible even when the search is clipped.
-	room := max(len("< [4on4] >"), w-ansi.StringWidth(heading)-2)
-	return alignEnds(heading, "  "+v.modeSelector(room), w)
+func (v List) tabs(width int) string {
+	names := [][]string{
+		{"Servers", "Players", "Hub Demos", "Local Demos"},
+		{"Servers", "Players", "Hub", "Local"},
+	}
+	for _, labels := range names {
+		for i, label := range labels {
+			labels[i] = selectorLabel(label, v.Tab == Tab(i))
+		}
+		for _, gap := range []string{"  ", " "} {
+			line := strings.Join(labels, gap)
+			if ansi.StringWidth(line) <= width {
+				return line
+			}
+		}
+	}
+	return names[0][v.Tab]
 }
 
 func (v List) modeSelector(width int) string {
@@ -138,13 +166,35 @@ func (v List) footer(w int) string {
 		hint := "   " + v.Search.CancelHint
 		if v.Tab == Demos && w >= 68 {
 			hint = "   player, map:dm4, mode:2on2" + hint
+		} else if v.Tab == LocalDemos && w >= 68 {
+			hint = "   map:dm4 year:2001 format:qwz" + hint
 		}
 		return v.Search.render(w, hint)
 	case v.Query != "" && w < 56:
-		return alignEnds(
-			"/ "+v.Query, muted.Render("   "+v.ClearHint), w,
-		)
+		hints := v.ClearHint
+		if v.SortHint != "" {
+			hints = shortcutLine(w-12, v.SortHint, v.ClearHint)
+		}
+		return alignEnds("/ "+v.Query, muted.Render("   "+hints), w)
+	case v.Tab == LocalDemos:
+		return v.localFooter(w)
 	default:
 		return muted.Render(shortcutLine(w, v.Shortcuts...))
 	}
+}
+
+func (v List) localFooter(w int) string {
+	n := len(v.Recordings)
+	pos := fmt.Sprintf("%d/%d", min(v.Cursor+1, n), n)
+	if v.Remaining > 0 {
+		done := v.Total - v.Remaining
+		pos += fmt.Sprintf("  Indexing %d/%d", done, v.Total)
+	}
+	left := highlight.Render(pos)
+	if v.SortHint != "" && len(pos)+2+len(v.SortHint) <= w {
+		left += muted.Render("  " + v.SortHint)
+	}
+	room := w - ansi.StringWidth(left) - 2
+	actions := shortcutLine(room, v.Shortcuts...)
+	return alignEnds(left, muted.Render(actions), w)
 }

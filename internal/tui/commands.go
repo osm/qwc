@@ -103,6 +103,9 @@ func (m *Model) refreshView() tea.Cmd {
 }
 
 func (m *Model) reload() tea.Cmd {
+	if m.active == localTab {
+		return m.scanLocal()
+	}
 	p := m.loadState(m.active)
 	if p.err != nil {
 		return m.load(p.err.request)

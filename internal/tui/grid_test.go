@@ -21,8 +21,14 @@ func TestGridArrows(t *testing.T) {
 		src.servers = append(src.servers, s)
 	}
 	press(m, 'r')
+	for i := range 5 {
+		d := recordings()[1]
+		d.Path = fmt.Sprintf("/demos/%d.qwd", i)
+		m.local.all = append(m.local.all, d)
+	}
+	m.local.refreshRows()
 	m.Update(tea.WindowSizeMsg{Width: 105, Height: 14})
-	for _, tab := range "13" {
+	for _, tab := range "134" {
 		press(m, tab)
 		m.moveTo(0)
 		for _, step := range []struct {
@@ -44,7 +50,7 @@ func TestGridArrows(t *testing.T) {
 			}
 		}
 	}
-	if src.gameCalls != 1 {
+	if src.gameCalls != 1 || m.local.search.Mode != "all" {
 		t.Fatal("an arrow changed the demo mode")
 	}
 }

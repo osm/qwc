@@ -15,6 +15,8 @@ func (m *Model) keyScope() keys.Scope {
 		return keys.SearchEditor
 	case m.inStats():
 		return keys.Stats
+	case m.active == localTab:
+		return keys.LocalList
 	case m.active == demosTab:
 		return keys.DemoList
 	case m.active == playersTab:
@@ -65,6 +67,9 @@ var commands = map[*keys.Action]func(*Model) tea.Cmd{
 	keys.ShowDemos: func(m *Model) tea.Cmd {
 		return m.switchTab(demosTab)
 	},
+	keys.ShowLocal: func(m *Model) tea.Cmd {
+		return m.switchTab(localTab)
+	},
 	keys.PreviousMode: func(m *Model) tea.Cmd { return m.changeMode(-1) },
 	keys.NextMode:     func(m *Model) tea.Cmd { return m.changeMode(1) },
 	keys.Up:           func(m *Model) tea.Cmd { return m.arrow(0, -1) },
@@ -87,6 +92,7 @@ var commands = map[*keys.Action]func(*Model) tea.Cmd{
 var changes = map[*keys.Action]func(*Model){
 	keys.CancelDownload: (*Model).cancelDownload,
 	keys.Search:         (*Model).startSearch,
+	keys.SortLocal:      (*Model).toggleLocalSort,
 	keys.Back:           (*Model).closeStats,
 	keys.RosterUp:       func(m *Model) { m.movePlayer(-1) },
 	keys.RosterDown:     func(m *Model) { m.movePlayer(1) },

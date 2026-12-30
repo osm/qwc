@@ -71,6 +71,8 @@ func (cfg *Config) applySetting(key, value string, line int) error {
 		return cfg.addBinding(value, line)
 	case "demo_dir":
 		cfg.DemoDir = value
+	case "local_demo_dir":
+		cfg.LocalDemoDir = value
 	case "exclude_demo_server":
 		cfg.ExcludedDemoServers = append(cfg.ExcludedDemoServers, value)
 	case "client":

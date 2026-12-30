@@ -27,8 +27,8 @@ func (d DialogLayout) ClampScroll(position int) int {
 func TooSmall(width, height int) bool { return width < 44 || height < 12 }
 
 func (v List) Layout(width, height int) Layout {
-	if TooSmall(width, height) ||
-		len(v.Games)+len(v.Servers)+len(v.Players) == 0 {
+	entries := len(v.Games) + len(v.Servers) + len(v.Recordings)
+	if TooSmall(width, height) || entries+len(v.Players) == 0 {
 		return Layout{
 			Width: max(1, min(96, width-4)), Top: v.Cursor, Rows: 1,
 		}

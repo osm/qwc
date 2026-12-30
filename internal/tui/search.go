@@ -37,6 +37,15 @@ func (m *Model) editSearch(action *keys.Action, text string) tea.Cmd {
 }
 
 func (m *Model) search(query string) tea.Cmd {
+	if m.active == localTab {
+		search, err := m.local.search.WithQuery(query)
+		if err != nil {
+			return m.showError(err.Error())
+		}
+		m.focus = listFocus
+		m.local.filter(search)
+		return nil
+	}
 	if m.active == demosTab {
 		return m.searchDemos(query)
 	}
@@ -67,13 +76,24 @@ func (m *Model) searchDemos(query string) tea.Cmd {
 }
 
 var demoModes = []string{"1on1", "2on2", "4on4"}
+var localModes = append([]string{"all"}, demoModes...)
 
 func (m *Model) changeMode(step int) tea.Cmd {
+	if m.active == localTab {
+		search := m.local.search
+		search.Mode = nextMode(localModes, search.Mode, step)
+		m.local.filter(search)
+		return nil
+	}
 	search := m.demos.search()
-	i := slices.Index(demoModes, search.Mode)
+	search.Mode = nextMode(demoModes, search.Mode, step)
+	return m.load(request{tab: demosTab, search: search})
+}
+
+func nextMode(modes []string, selected string, step int) string {
+	i := slices.Index(modes, selected)
 	if i < 0 && step < 0 {
 		i = 0
 	}
-	search.Mode = demoModes[(i+step+len(demoModes))%len(demoModes)]
-	return m.load(request{tab: demosTab, search: search})
+	return modes[(i+step+len(modes))%len(modes)]
 }

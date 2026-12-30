@@ -138,11 +138,20 @@ func checkCardControls(t *testing.T, m *Model, key rune) {
 	t.Helper()
 	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 	w := m.layout().Width
-	tabs := "[Servers]  Players  Demos"
+	tabs := "[Servers]  Players  Hub Demos  Local Demos"
+	if w < len(tabs) {
+		tabs = "[Servers] Players Hub Demos Local Demos"
+	}
 	modes := ""
 	action := "[v] spectate"
 	if key == '3' {
-		tabs = "Servers  Players  [Demos]"
+		tabs = "Servers  Players  [Hub Demos]  Local Demos"
+		if w < len(tabs)+12 {
+			tabs = "Servers Players [Hub] Local"
+			if w >= 42 {
+				tabs = "Servers  Players  [Hub]  Local"
+			}
+		}
 		modes = "  < [1on1]  2on2  4on4 >"
 		action = "[o] play demo"
 	}
@@ -233,7 +242,11 @@ func TestServerHeading(t *testing.T) {
 			)
 
 			got := strings.TrimSpace(viewLine(m, 0))
-			if got != "[Servers]  Players  Demos" {
+			want := "[Servers]  Players  Hub Demos  Local Demos"
+			if width == 40 {
+				want = strings.ReplaceAll(want, "  ", " ")
+			}
+			if got != want {
 				t.Errorf("expected only the tabs, got %q", got)
 			}
 		}
@@ -245,7 +258,8 @@ func TestSearchFitsBesideTabs(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
 	m.search("north")
 	header := viewLine(m, 0)
-	if strings.TrimSpace(header) != "[Servers]  Players  Demos    / north" {
+	want := "[Servers]  Players  Hub Demos  Local Demos    / north"
+	if strings.TrimSpace(header) != want {
 		t.Errorf("unexpected live search heading: %s", header)
 	}
 }

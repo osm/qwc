@@ -24,6 +24,7 @@ var configurable = map[string]*Action{
 	"refresh":          Refresh,
 	"show_empty":       ToggleEmpty,
 	"stats":            ShowStats,
+	"sort":             SortLocal,
 	"player_up":        RosterUp,
 	"player_down":      RosterDown,
 	"player_page_up":   RosterPageUp,
