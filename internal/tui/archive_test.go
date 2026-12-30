@@ -65,7 +65,7 @@ func TestQuickModes(t *testing.T) {
 	}
 }
 
-// Scroll to the last loaded demo while holding the next batch in flight.
+// Hold the prefetch so tests can send more input before the next page arrives.
 func scrollToBatchEnd(t *testing.T, m *Model) tea.Cmd {
 	t.Helper()
 	var fetch tea.Cmd
@@ -98,27 +98,27 @@ func TestContinuousScroll(t *testing.T) {
 	if m.demos.archive.Mode != "4on4" {
 		t.Fatal("expected 4on4 when switching from Servers")
 	}
-	checkScrollEdges(t, m, "│", "v")
+	if m.demos.cursor != 0 || m.count() != browser.PageSize ||
+		m.demos.archive.Next == nil {
+		t.Fatal("expected the first page with more demos available")
+	}
 
 	p := &m.demos.pane
 	fetch := scrollToBatchEnd(t, m)
 	if got := m.status().text; got != "Loading older demos..." {
 		t.Fatalf("unexpected loading banner %q", got)
 	}
-	checkScrollEdges(t, m, "^", "v")
 
 	press(m, 'j')
 	m.Update(fetch())
-	if p.cursor != browser.PageSize ||
-		m.count() != browser.PageSize+2 ||
-		s.gameCalls != 2 {
+	if p.cursor != browser.PageSize || m.count() != browser.PageSize+2 ||
+		m.demos.archive.Next != nil || s.gameCalls != 2 {
 		t.Fatalf(
 			"cursor %d, rows %d, requests %d", p.cursor,
 			m.count(), s.gameCalls,
 		)
 	}
 	checkGameOrder(t, m)
-	checkScrollEdges(t, m, "^", "v")
 
 	send(m, tea.MouseWheelMsg{Button: tea.MouseWheelUp})
 	if p.cursor != browser.PageSize-3 {
@@ -130,7 +130,6 @@ func TestContinuousScroll(t *testing.T) {
 	if p.cursor != m.count()-1 || s.gameCalls != 2 {
 		t.Error("scrolling past the end should stop fetching")
 	}
-	checkScrollEdges(t, m, "^", "│")
 }
 
 func checkGameOrder(t *testing.T, m *Model) {
@@ -274,7 +273,7 @@ func TestInvalidDemoSearchStaysEditable(t *testing.T) {
 	}
 }
 
-func TestLocalDateSeparators(t *testing.T) {
+func TestLocalDatesOnCards(t *testing.T) {
 	m, _ := newTestModel(t)
 	press(m, '3')
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 28})
@@ -287,43 +286,25 @@ func TestLocalDateSeparators(t *testing.T) {
 	}
 	m.demos.archive.Games[0].Tag = "4on4 ladder"
 
-	blank := "│" + strings.Repeat(" ", m.layout().Width+2) + "│"
-	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
-	if !strings.Contains(lines[2], "Tag") ||
-		!strings.Contains(lines[3], "4on4 ladder") ||
-		!strings.Contains(lines[3], "2026-01-01 00:01") ||
-		!strings.Contains(lines[4], "2026-01-01 00:00") ||
-		lines[5] != blank ||
-		!strings.Contains(lines[6], "2025-12-31 23:59") {
-		t.Fatalf(
-			"expected one empty row across local midnight:\n%s",
-			m.View().Content,
-		)
+	for i, want := range []string{
+		"2026-01-01 00:01", "2026-01-01 00:00", "2025-12-31 23:59",
+	} {
+		if i > 0 {
+			press(m, tea.KeyDown)
+		}
+		card := previewText(m)
+		if m.demos.cursor != i || !strings.Contains(card, want) {
+			t.Fatalf("expected %s on card %d:\n%s", want, i, card)
+		}
 	}
 
-	press(m, tea.KeyDown)
-	press(m, tea.KeyDown)
-	if m.demos.cursor != 2 ||
-		!strings.Contains(
-			strings.Split(
-				ansi.Strip(m.View().Content), "\n",
-			)[6], ">",
-		) {
-		t.Fatal("a day break took a cursor position")
-	}
-
-	// The next batch from the test source starts in 1970.
 	fetch := scrollToBatchEnd(t, m)
 	m.Update(fetch())
 	press(m, tea.KeyDown)
-	lines = strings.Split(ansi.Strip(m.View().Content), "\n")
+	want := m.gameAtCursor().Time.Local().Format("2006-01-02 15:04")
 	if m.demos.cursor != browser.PageSize ||
-		lines[8] != blank ||
-		!strings.Contains(lines[9], ">") {
-		t.Fatalf(
-			"missing day break across a batch boundary:\n%s",
-			m.View().Content,
-		)
+		!strings.Contains(previewText(m), want) {
+		t.Fatal("wrong card date across an archive batch boundary")
 	}
 }
 
@@ -341,13 +322,12 @@ func TestCursorVisibleAcrossManyDates(t *testing.T) {
 	for _, key := range []rune{tea.KeyDown, tea.KeyUp} {
 		for range m.count() {
 			press(m, key)
-			content := ansi.Strip(m.View().Content)
+			content := m.View().Content
 			date := m.gameAtCursor().Time.Local().Format(
 				"2006-01-02 15:04",
 			)
-			list, _, _ := strings.Cut(content, "├─")
-			if strings.Count(list, "\n│ > ") != 1 ||
-				!strings.Contains(list, date) {
+			if strings.Count(content, "╔") != 1 ||
+				!strings.Contains(previewText(m), date) {
 				t.Fatalf(
 					"selection %s missing from view:\n%s",
 					date, content,
@@ -358,20 +338,17 @@ func TestCursorVisibleAcrossManyDates(t *testing.T) {
 }
 
 func TestDemoScrollEdges(t *testing.T) {
-	m, _ := newTestModel(t)
+	m, src := newTestModel(t)
+	src.totalGames = 2
 	press(m, '3')
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-
-	// Both loaded games fit, but the archive has another page.
-	a := &m.demos.archive
-	a.Games = a.Games[:2]
-	checkScrollEdges(t, m, "│", "v")
-	a.Next = nil
-	checkScrollEdges(t, m, "│", "│")
-
-	// A day break pushes the second game below the visible rows.
-	a.Games[1].Time = a.Games[0].Time.AddDate(0, 0, -1)
-	checkScrollEdges(t, m, "│", "v")
+	press(m, tea.KeyUp)
+	if m.demos.cursor != 0 {
+		t.Fatal("scrolled before the first demo")
+	}
 	press(m, tea.KeyDown)
-	checkScrollEdges(t, m, "^", "│")
+	press(m, tea.KeyDown)
+	if m.demos.cursor != 1 || src.gameCalls != 1 {
+		t.Fatal("scrolled or fetched past the last demo")
+	}
 }

@@ -8,8 +8,8 @@ import (
 	"github.com/osm/qwc/internal/tui/render"
 )
 
-// Prepare display values once per report. The preview and dialog share them
-// across both player changes and terminal resizes.
+// Cache the sheets so switching players in the stats dialog or resizing
+// the terminal avoids matching the entire roster again.
 type reportView struct {
 	hasPlayers bool
 	sheets     map[quake.Player]render.Sheet
@@ -23,7 +23,6 @@ func (m *Model) View() tea.View {
 	return v
 }
 
-// The renderer receives values for the active screen, never the model itself.
 func (m *Model) screen() render.Screen {
 	status := m.status()
 	s := render.Screen{
@@ -57,6 +56,11 @@ func (m *Model) list() render.List {
 		load.pending == nil && load.err == nil
 
 	v.Shortcuts = m.shortcuts()
+	if len(v.Games) > 0 {
+		stats := m.hint(keys.ShowStats, "stats")
+		v.Shortcuts = append(v.Shortcuts, stats)
+	}
+	v.RosterHint = m.hint(keys.RosterDown, "roster")
 	v.ClearHint = m.hint(keys.ClearSearch, "clear")
 	return v
 }
@@ -70,8 +74,7 @@ func (m *Model) listContent() render.List {
 		a := m.demos.archive
 		v.Tab, v.Games, v.Query = render.Demos, a.Games, a.Query
 		v.Mode, v.Modes = a.Mode, demoModes
-		v.Roster = m.demos.roster.view(m.demos.stats.report)
-		v.HasMore = a.Next != nil
+		v.Roster = m.demos.roster.view()
 		return v
 	}
 
@@ -82,7 +85,6 @@ func (m *Model) listContent() render.List {
 	}
 
 	s := &m.servers
-	v.SelectedServer = m.selectedServer()
 	v.Tab, v.Servers, v.Query = render.Servers, s.rows, s.query
 	v.Roster = render.Roster{
 		Players: s.ranked, Top: s.playerTop, Cursor: -1,
@@ -90,12 +92,8 @@ func (m *Model) listContent() render.List {
 	return v
 }
 
-func (r *demoRoster) view(report *reportView) render.Roster {
-	v := render.Roster{Players: r.ranked, Top: r.top, Cursor: r.cursor}
-	if report != nil {
-		v.Sheets = report.sheets
-	}
-	return v
+func (r *demoRoster) view() render.Roster {
+	return render.Roster{Players: r.ranked, Top: r.top, Cursor: r.cursor}
 }
 
 func (m *Model) hint(action *keys.Action, label string) string {
@@ -134,9 +132,8 @@ func (m *Model) statsView() render.Stats {
 		Player: m.demos.roster.selected(),
 		Map:    g.Map, TeamGame: g.HasTeams(), Scroll: r.scroll,
 	}
-	s.Actions = m.hint(keys.Back, "close")
 	if r.err != nil {
-		s.Actions = m.hint(keys.Refresh, "retry") + "  " + s.Actions
+		s.Actions = m.hint(keys.Refresh, "retry")
 	}
 
 	if r.report != nil {
@@ -150,7 +147,7 @@ func (m *Model) statsView() render.Stats {
 	case g.DemoHash == "":
 		s.Message = "No demo for this match."
 	case r.pending != nil || r.err != nil:
-		// Progress and errors are shown in the banner.
+		// The banner already explains why the sheet is missing.
 	case r.report == nil || !r.report.hasPlayers:
 		s.Message = "No stats for this demo."
 	default:
@@ -163,11 +160,6 @@ func (m *Model) tooSmall() bool { return render.TooSmall(m.width, m.height) }
 
 func (m *Model) layout() render.Layout {
 	return m.listContent().Layout(m.width, m.height)
-}
-
-func (m *Model) serverLayout(cursor int) render.Layout {
-	v := render.List{SelectedServer: &m.servers.rows[cursor]}
-	return v.Layout(m.width, m.height)
 }
 
 func (m *Model) dialogLayout() render.DialogLayout {

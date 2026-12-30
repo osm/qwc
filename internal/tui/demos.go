@@ -145,21 +145,22 @@ func (m *Model) scrollDemos(move demoMove) tea.Cmd {
 	return m.prefetchDemos()
 }
 
-// Return false only when this move needs another batch of results.
+// Leave an unfinished move queued so the next batch can complete it
+// without making the user press the key again.
 func (m *Model) advanceDemo(move demoMove) bool {
-	steps := move.rows
-	if move.page {
-		steps = m.demoPageStep(1)
-	}
-
 	d := &m.demos
-	target := d.cursor + steps
+	step, needed := move.rows, move.rows
+	if move.page {
+		// A partial batch can make the next page look shorter.
+		layout := m.layout()
+		needed = layout.Rows
+		step = layout.PageStep(d.cursor, 1)
+	}
 	replacing := d.pending != nil && d.pending.before == nil
-	if target >= m.count() && d.archive.Next != nil && !replacing {
+	if d.cursor+needed >= m.count() && d.archive.Next != nil && !replacing {
 		return false
 	}
-
-	m.fitSelection(target)
+	m.fitSelection(d.cursor + step)
 	return true
 }
 

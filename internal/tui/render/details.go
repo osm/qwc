@@ -5,126 +5,115 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/osm/qwc/internal/quake"
 )
 
-func (d *preview) serverDetails(s quake.Server, ranked []quake.Player) {
-	if s.Name != s.Address {
-		d.title = s.Name
+const gameTimeFormat = "2006-01-02 15:04"
+
+type matchCard struct {
+	quake.Match
+	server, info string
+	active       bool
+	roster       Roster
+}
+
+func (v List) card(i int) matchCard {
+	c := matchCard{active: i == v.Cursor}
+	if v.Tab == Demos {
+		g := v.Games[i]
+		c.Match, c.server = g.Match, serverName(g.Server)
+		c.Mode = quake.NormalizeMode(g.Mode)
+		c.info = g.Time.Local().Format(gameTimeFormat)
+	} else {
+		s := &v.Servers[i]
+		c.Match, c.server = s.Match, serverName(s.Name)
+		c.Mode = s.PlayerFormat()
+		c.info = serverSlots(s)
 	}
-	d.subtitle = ansi.Truncate(s.Tag, d.width/3, "...")
-	d.header = matchHeader(
-		s.Match, "Status", cmp.Or(shortStatus(s.Status), "-"),
-		d.width,
+	// Only the selected card owns a scroll position.
+	if c.active && v.Roster.Players != nil {
+		c.roster = v.Roster
+	} else {
+		c.roster = Roster{Players: c.RankedPlayers(), Cursor: -1}
+	}
+	return c
+}
+
+func (c matchCard) lines(w, rows int) []string {
+	f := idleCard
+	if c.active {
+		f = activeFrame
+	}
+	heading := c.columns("Player", "Team", "Frags", "Ping", w-6)
+	lines := f.rosterLines(w, rows, heading)
+	mapName := ansi.Truncate(cmp.Or(c.Map, "-"), w/2-2, "...")
+	title := gameLabel(c.Mode, c.Tag)
+	lines[0] = f.top(w, title, bold.Render(mapName))
+	lines[len(lines)-1] = f.bottom(
+		w, muted.Render(c.server), muted.Render(c.info),
 	)
 
-	if d.rosterHeader(len(ranked)) {
-		d.serverPlayers(ranked)
+	if rows == 0 {
+		message := muted.Render("No players connected")
+		lines[2] = f.row(lipgloss.PlaceHorizontal(
+			w-4, lipgloss.Center, message,
+		))
+		return lines
 	}
-}
-
-func (d *preview) demoDetails(g quake.Game, board Roster) {
-	d.title, d.subtitle = g.Server, g.Time.Local().Format(gameTimeFormat)
-	label := ""
-	if g.Tag != "" {
-		label = "Tag"
-	}
-	d.header = matchHeader(g.Match, label, g.Tag, d.width)
-
-	if d.rosterHeader(len(board.Players)) {
-		d.demoPlayers(board, g.HasTeams())
-	}
-}
-
-func (d preview) playerLabel(count int) string {
-	if d.visible < count {
-		position := d.top + d.visible
-		if d.cursor >= d.top && d.cursor < d.top+d.visible {
-			position = d.cursor + 1
+	start := 3
+	players := visiblePlayers(len(c.Players), rows)
+	if players < rows {
+		marker := start + players
+		if c.roster.Top+players >= len(c.Players) {
+			marker = start
+			start++
 		}
-		return fmt.Sprintf("Player %d/%d", position, count)
+		lines[marker] = f.row("  " + muted.Render(fit("...", w-6)))
 	}
-	return "Player"
+	for row := range players {
+		i := c.roster.Top + row
+		text := strings.Repeat(" ", w-4)
+		if i < len(c.roster.Players) {
+			text = c.player(i, w-6)
+		}
+		lines[start+row] = f.row(text)
+	}
+	return lines
 }
 
-func (d *preview) rosterHeader(players int) bool {
-	d.title = cmp.Or(
-		strings.Join(strings.Fields(d.title), " "), "Unknown server",
+func gameLabel(mode, tag string) string {
+	kind := strings.ToLower(tag)
+	style := bold
+	switch {
+	case strings.Contains(kind, "official"):
+		style = badge.Background(lipgloss.Color("#F2BE54"))
+	case strings.Contains(kind, "ladder"):
+		style = badge.Background(lipgloss.Color("#FA817B"))
+	}
+	return style.Render(gameTitle(mode, tag))
+}
+
+func (c matchCard) player(i, width int) string {
+	p := c.roster.Players[i]
+	team := teamName(p.Team, c.TeamColors(p))
+	line := c.columns(
+		p.Name, team, fmt.Sprint(p.Frags), fmt.Sprint(p.Ping), width,
 	)
-	if d.headerGap {
-		d.header = append(d.header, "")
-	}
-
-	if players == 0 {
-		d.rows = []string{muted.Render("No players connected")}
-	}
-	return players > 0
+	return playerRow(p.Colors, line, i == c.roster.Cursor)
 }
 
-func (d *preview) demoPlayers(board Roster, teamGame bool) {
-	// Reserve a fifth of the row for efficiency and the gap after frags.
-	effWidth := max(8, d.width/5)
-	line := func(name, team, frags, eff string) string {
-		tail := fmt.Sprintf("  %5s%*s", frags, effWidth, eff)
-		return rosterColumns(name, team, tail, d.width)
+func (c matchCard) columns(
+	name, team, frags, ping string, width int,
+) string {
+	gap := min(6, 1+(width-33)/8)
+	tail := statColumns(frags, ping, gap)
+	if showsTeam(c.Mode) {
+		nameWidth := width/2 - 2
+		teamWidth := width - nameWidth - 2 - len(tail)
+		return fit(name, nameWidth) + "  " + fit(team, teamWidth) + tail
 	}
-
-	team := ""
-	if teamGame {
-		team = "Team"
-	}
-	name := d.playerLabel(len(board.Players))
-	heading := line(name, team, "Frags", "Eff")
-	d.header = append(d.header, muted.Render(heading))
-
-	for _, player := range board.Players {
-		if teamGame {
-			team = player.Team
-		}
-		eff := cmp.Or(board.Sheets[player].efficiency, "-")
-		d.rows = append(
-			d.rows,
-			line(player.Name, team, fmt.Sprint(player.Frags), eff),
-		)
-	}
-}
-
-func (d *preview) serverPlayers(players []quake.Player) {
-	line := func(name, team, ping, frags string) string {
-		tail := fmt.Sprintf("  %4s  %7s", ping, frags)
-		return rosterColumns(name, team, tail, d.width)
-	}
-
-	name := d.playerLabel(len(players))
-	heading := line(name, "Team", "Ping", "Frags")
-	d.header = append(d.header, muted.Render(heading))
-
-	for _, p := range players {
-		ping, frags := fmt.Sprint(p.Ping), fmt.Sprint(p.Frags)
-		row := line(p.Name, p.Team, ping, frags)
-		d.rows = append(d.rows, row)
-	}
-}
-
-// Map and Player share a left edge. Mode and Team start at the same column.
-func rosterColumns(left, middle, right string, width int) string {
-	second := max(16, width/3+1)
-	return fit(left, second-2) + "  " +
-		alignEnds(middle, right, width-second)
-}
-
-func matchHeader(m quake.Match, label, value string, width int) []string {
-	line := func(mapName, mode, last string) string {
-		return rosterColumns(
-			mapName, mode, "  "+ansi.Truncate(last, width/3, "..."),
-			width,
-		)
-	}
-
-	return []string{
-		muted.Render(line("Map", "Mode", label)),
-		line(cmp.Or(m.Map, "-"), cmp.Or(m.Mode, "-"), value),
-	}
+	return alignEnds(name, tail, width)
 }

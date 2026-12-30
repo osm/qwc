@@ -50,27 +50,25 @@ func playerDialogModel(t *testing.T) (*Model, *testSource) {
 	return m, src
 }
 
-func TestRosterEfficiency(t *testing.T) {
+func TestDemoRosterWithLoadedStats(t *testing.T) {
 	m, src := playerDialogModel(t)
-	if src.statsCalls != 1 ||
-		!strings.Contains(ansi.Strip(m.View().Content), "> Kim") {
-		t.Fatal("expected top player and one report")
+	if src.statsCalls != 1 {
+		t.Fatal("expected one report")
 	}
 
 	for w := 44; w <= 80; w++ {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 24})
-		rows := rosterRows(t, m)
-		for i, want := range []string{
-			"Kim blue 21 67%", "Ada red 5 60%", "Jo blue 5 25%",
+		card := previewText(m)
+		rest := strings.Join(strings.Fields(card), " ")
+		for _, want := range []string{
+			"║ Player Team Frags Ping ║",
+			"║ > Kim blue 21 0 ║",
+			"║ Ada red 5 0 ║",
+			"║ Jo blue 5 0 ║",
 		} {
-			if row := rows[i]; strings.Join(
-				strings.Fields(row), " ",
-			) != want ||
-				ansi.StringWidth(row) != m.layout().Width-2 {
-				t.Fatalf(
-					"width %d: got %q, want %q",
-					w, row, want,
-				)
+			var ok bool
+			if _, rest, ok = strings.Cut(rest, want); !ok {
+				t.Fatalf("%d: missing %q\n%s", w, want, card)
 			}
 		}
 	}
@@ -82,7 +80,8 @@ func TestPlayerDialog(t *testing.T) {
 	press(m, tea.KeyEnter)
 
 	for _, s := range []string{
-		"┌─ Ada ─", " dm3 ─┐", "60%", "4321", "43%", "[esc] close",
+		"┌─ Ada ─", " dm3 ─┐", "60%", "4321", "43%",
+		"└" + strings.Repeat("─", m.dialogLayout().Width+4) + "┘",
 	} {
 		if !strings.Contains(ansi.Strip(m.View().Content), s) {
 			t.Errorf("missing %q in stats", s)
@@ -115,7 +114,7 @@ func TestCompactStatsScrolling(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
 	shift(m, tea.KeyDown)
 	shift(m, tea.KeyDown)
-	if m.demos.roster.top != 2 ||
+	if m.demos.roster.top != 0 ||
 		!strings.Contains(ansi.Strip(m.View().Content), "> Jo") {
 		t.Fatal("last player not visible")
 	}
@@ -135,7 +134,7 @@ func TestCompactStatsScrolling(t *testing.T) {
 
 	press(m, tea.KeyEnter)
 	r := m.demos.roster
-	if m.inStats() || r.cursor != 2 || r.top != 2 {
+	if m.inStats() || r.cursor != 2 || r.top != 0 {
 		t.Fatal("lost roster scroll or selection")
 	}
 	press(m, tea.KeyEsc)
@@ -169,14 +168,13 @@ func TestStatsArrowNavigation(t *testing.T) {
 	m, src, fetch := statsNavigationModel(t)
 	if fetch == nil ||
 		m.status().text != "" ||
-		!strings.HasSuffix(rosterRows(t, m)[0], "-") {
+		!strings.Contains(previewText(m), "Ping") {
 		t.Fatal("roster blocked while loading")
 	}
 
 	press(m, tea.KeyEnter)
-	press(
-		m, tea.KeyDown,
-	) // The report for the entire roster is still loading.
+	// A player change during the fetch should reuse the pending report.
+	press(m, tea.KeyDown)
 	m.Update(fetch())
 
 	check := func(name, value string) {
@@ -216,7 +214,7 @@ func TestStatsArrowNavigation(t *testing.T) {
 
 	press(m, tea.KeyEsc)
 	if m.inStats() ||
-		m.demos.roster.top != 2 ||
+		m.demos.roster.top != 0 ||
 		!strings.Contains(ansi.Strip(m.View().Content), "> Jo") {
 		t.Fatal("last viewed player hidden")
 	}
@@ -287,16 +285,16 @@ func TestLateStatsResponse(t *testing.T) {
 	src.statsErr = errors.New("offline")
 	press(m, tea.KeyDown)
 	if m.status().text != "" ||
-		!strings.HasSuffix(rosterRows(t, m)[0], "-") {
+		!strings.Contains(previewText(m), "Ping") {
 		t.Fatal("missing reports should leave the scoreboard usable")
 	}
 
 	press(m, tea.KeyEnter)
 	m.Update(late)
-	if !strings.Contains(m.View().Content, "offline") ||
-		!strings.Contains(m.View().Content, "[r] retry") {
+	if !strings.Contains(m.View().Content, "offline") {
 		t.Fatal("stale stats overwrote the new game")
 	}
+	checkRightAlignedAction(t, ansi.Strip(m.View().Content), "[r] retry")
 	checkCenteredBanner(t, m, "offline")
 }
 
@@ -308,7 +306,7 @@ func TestStatsRetry(t *testing.T) {
 
 	m.Update(m.loadStats()())
 	if m.status().text != "" ||
-		!strings.HasSuffix(rosterRows(t, m)[0], "-") {
+		!strings.Contains(previewText(m), "Ping") {
 		t.Fatal("missing reports should leave the scoreboard usable")
 	}
 
@@ -328,8 +326,8 @@ func TestStatsRetry(t *testing.T) {
 	}
 
 	press(m, tea.KeyEsc)
-	if !strings.HasSuffix(rosterRows(t, m)[0], "100%") ||
-		!strings.HasSuffix(rosterRows(t, m)[1], "-") {
+	if strings.Contains(previewText(m), "Eff") ||
+		!strings.Contains(previewText(m), "> Ada") {
 		t.Fatal("wrong roster after retry")
 	}
 
@@ -390,21 +388,21 @@ func TestRefreshOpenRoster(t *testing.T) {
 		return cmd
 	}
 
-	if refresh("first") != nil ||
-		m.demos.roster.cursor != 1 ||
-		!strings.HasSuffix(rosterRows(t, m)[0], "100%") {
+	cached := m.demos.stats.report
+	if refresh("first") != nil || m.demos.roster.cursor != 1 ||
+		cached == nil || m.demos.stats.report != cached {
 		t.Fatal("refresh lost report or selection")
 	}
 
 	fetch := refresh("second")
-	if fetch == nil || !strings.HasSuffix(rosterRows(t, m)[0], "-") {
+	if fetch == nil || m.demos.stats.report != nil {
 		t.Fatal("replacement demo kept stale stats")
 	}
 
 	src.report.Players[0].Deaths = 1
 	m.Update(fetch())
-	if src.statsCalls != 2 ||
-		!strings.HasSuffix(rosterRows(t, m)[0], "50%") {
+	press(m, tea.KeyEnter)
+	if src.statsCalls != 2 || !strings.Contains(m.View().Content, "50%") {
 		t.Fatal("missing updated efficiency")
 	}
 }
@@ -428,7 +426,8 @@ func TestFailedRefreshKeepsStats(t *testing.T) {
 	}
 
 	press(m, tea.KeyEsc)
-	if !strings.HasSuffix(rosterRows(t, m)[0], "80%") {
+	press(m, tea.KeyEnter)
+	if !strings.Contains(m.View().Content, "80%") {
 		t.Fatal("lost cached efficiency")
 	}
 }
@@ -436,37 +435,17 @@ func TestFailedRefreshKeepsStats(t *testing.T) {
 func statsTitle(t *testing.T, m *Model) string {
 	t.Helper()
 	view := ansi.Strip(m.View().Content)
-	_, title, ok := strings.Cut(view, "┌─ ")
-	if !ok {
-		t.Fatalf("no stats dialog in %s", view)
-	}
-	title, _, _ = strings.Cut(title, "─┐")
-	return "┌─ " + title + "─┐"
-}
-
-func rosterRows(t *testing.T, m *Model) []string {
-	t.Helper()
-	lines := strings.Split(previewText(m), "\n")
-	for i, line := range lines {
-		if !strings.Contains(line, "Frags") ||
-			!strings.Contains(line, "Eff") {
-			continue
+	// The selected card behind the centered dialog shows the same map.
+	width := m.dialogLayout().Width + 6
+	left := (m.width - width) / 2
+	for line := range strings.SplitSeq(view, "\n") {
+		edge := ansi.Cut(line, left, left+width)
+		if strings.HasPrefix(edge, "┌─ ") {
+			return edge
 		}
-
-		var rows []string
-		for _, row := range lines[i+1:] {
-			if !strings.HasPrefix(row, "│ ") {
-				break
-			}
-			rows = append(
-				rows, ansi.Cut(row, 4, m.layout().Width+2),
-			)
-		}
-		return rows
 	}
-
-	t.Fatalf("no demo roster in %v", lines)
-	return nil
+	t.Fatalf("no stats dialog in %s", view)
+	return ""
 }
 
 func TestAmbiguousReportDoesNotFillTwoPlayers(t *testing.T) {

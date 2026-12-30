@@ -82,11 +82,3 @@ func (f frame) row(content string) string {
 	edge := f.Render(f.Left)
 	return edge + " " + content + " " + edge
 }
-
-func framed(content string) string {
-	return framedRow(content, border.Render("│"))
-}
-
-func framedRow(content, right string) string {
-	return border.Render("│") + " " + content + " " + right
-}

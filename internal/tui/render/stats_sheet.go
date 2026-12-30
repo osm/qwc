@@ -7,11 +7,10 @@ import (
 	"github.com/osm/qwc/internal/quake"
 )
 
-// Sheet contains the display values for one player, independent of the
-// terminal size. Scrolling and rendering use the same rows.
+// Sheet keeps one set of rows for drawing and scrolling so a change in
+// width can shorten labels without changing the scroll position.
 type Sheet struct {
-	efficiency string
-	rows       []statRow
+	rows []statRow
 }
 
 type statRow struct {
@@ -48,8 +47,7 @@ func percent(value float64, defined bool) string {
 }
 
 func NewSheet(p quake.PlayerStats, report *quake.DemoStats) Sheet {
-	eff := percent(p.Efficiency())
-	rows := combatRows(p, report.Mode, eff)
+	rows := combatRows(p, report.Mode)
 	if report.Mode == "ctf" {
 		rows = append(rows, ctfRows(p, report.Duration)...)
 	} else {
@@ -59,10 +57,11 @@ func NewSheet(p quake.PlayerStats, report *quake.DemoStats) Sheet {
 		}
 	}
 
-	return Sheet{efficiency: eff, rows: rows}
+	return Sheet{rows: rows}
 }
 
-func combatRows(p quake.PlayerStats, mode, eff string) []statRow {
+func combatRows(p quake.PlayerStats, mode string) []statRow {
+	eff := percent(p.Efficiency())
 	rows := []statRow{
 		section("Combat", "Damage"),
 		pair(metric("Kills", p.Kills), metric("Given", p.DamageGiven)),

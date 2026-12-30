@@ -8,21 +8,15 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestServerModesUseConsecutiveRows(t *testing.T) {
+func TestServerModesUseConsecutiveCards(t *testing.T) {
 	m, _ := serverModesModel(t)
 	press(m, tea.KeyHome)
-
-	for i, mapName := range []string{"dm4", "dm3", "dm4"} {
-		line := viewLine(m, 3+i)
-		if !strings.Contains(line, mapName) {
-			t.Errorf("expected map %q, got %q", mapName, line)
+	for i, name := range []string{"North", "South", "Duel"} {
+		if m.servers.cursor != i ||
+			!strings.Contains(previewText(m), name) {
+			t.Fatalf("expected %s on card %d", name, i)
 		}
-	}
-
-	press(m, tea.KeyDown)
-	if m.selectedServer().Name != "South" ||
-		!strings.Contains(viewLine(m, 4), ">") {
-		t.Fatal("expected the 2on2 server on the second row")
+		press(m, tea.KeyDown)
 	}
 }
 
@@ -30,17 +24,19 @@ func TestServerPagingOnSmallScreens(t *testing.T) {
 	m, _ := serverModesModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
 	press(m, tea.KeyHome)
-	checkScrollEdges(t, m, "│", "v")
-	press(m, tea.KeyPgDown)
-	checkScrollEdges(t, m, "^", "│")
-	if m.selectedServer().Name != "Duel" ||
-		!strings.Contains(viewLine(m, 4), ">") {
-		t.Fatal("page down should move two servers")
+	if m.layout().Rows != 1 {
+		t.Fatal("expected one padded card on a short terminal")
 	}
-
+	for _, name := range []string{"South", "Duel"} {
+		press(m, tea.KeyPgDown)
+		if m.selectedServer().Name != name ||
+			!strings.Contains(previewText(m), name) {
+			t.Fatalf("page down missed %s", name)
+		}
+	}
 	press(m, tea.KeyPgUp)
-	if m.selectedServer().Name != "North" {
-		t.Fatal("page up should return to the first server")
+	if m.selectedServer().Name != "South" {
+		t.Fatal("page up missed the previous card")
 	}
 }
 
@@ -113,16 +109,16 @@ func TestEmptyListMessages(t *testing.T) {
 	check("No demos.", "│", m.height-3)
 }
 
-func TestListBorders(t *testing.T) {
+func TestCardControls(t *testing.T) {
 	for _, width := range []int{44, 45, 54, 64, 75, 80, 144} {
 		m, _ := newTestModel(t)
 		m.Update(tea.WindowSizeMsg{Width: width, Height: 12})
 		for _, key := range []rune{'1', '3'} {
 			press(m, key)
 			press(m, tea.KeyRight)
-			checkTableFrame(t, m, key)
+			checkCardControls(t, m, key)
 
-			if key != '3' {
+			if key == '1' {
 				continue
 			}
 			initial := "[4on4]"
@@ -138,93 +134,53 @@ func TestListBorders(t *testing.T) {
 	}
 }
 
-func checkTableFrame(t *testing.T, m *Model, key rune) {
+func checkCardControls(t *testing.T, m *Model, key rune) {
 	t.Helper()
-	width := m.width
 	lines := strings.Split(ansi.Strip(m.View().Content), "\n")
-	tableWidth := m.layout().Width
+	w := m.layout().Width
 	tabs := "[Servers]  Players  Demos"
 	modes := ""
+	action := "[v] spectate"
 	if key == '3' {
 		tabs = "Servers  Players  [Demos]"
 		modes = "  < [1on1]  2on2  4on4 >"
+		action = "[o] play demo"
 	}
-	if tableWidth < len(tabs)+len(modes) {
+	if w < len(tabs)+len(modes) {
 		modes = "  < [1on1] >"
 	}
-	indent := strings.Repeat(" ", (width-tableWidth-4)/2)
-	rule := strings.Repeat("─", tableWidth+2)
-
+	header, controls := lines[0], lines[len(lines)-1]
 	if len(lines) != m.height ||
-		!strings.HasPrefix(lines[0], indent+"  "+tabs+"  ") ||
-		!strings.HasSuffix(lines[0], modes) ||
-		lines[1] != indent+"┌"+rule+"┐" ||
-		lines[m.height-2] != indent+"└"+rule+"┘" ||
-		!strings.Contains(lines[2], "Team") {
-		t.Fatalf(
-			"unexpected table frame at width %d:\n%s", width,
-			m.View().Content,
-		)
-	}
-
-	for i, line := range lines[2 : m.height-2] {
-		content := strings.TrimSpace(line)
-		divider := strings.HasPrefix(content, "├─") &&
-			strings.HasSuffix(content, "─┤")
-		right := " │"
-		if i == m.layout().Rows && m.count() > i {
-			right = " v"
-		}
-		row := strings.HasPrefix(content, "│ ") &&
-			strings.HasSuffix(content, right)
-		if !(divider ||
-			row) ||
-			ansi.StringWidth(content) != tableWidth+4 {
-			t.Errorf(
-				"misaligned table frame at width %d: %q",
-				width, line,
-			)
-		}
-	}
-
-	footer := lines[len(lines)-1]
-	rightEdge := len(indent) + 2 + tableWidth
-	if ansi.StringWidth(lines[0]) != rightEdge ||
-		ansi.StringWidth(footer) != rightEdge {
-		t.Errorf(
-			"misaligned controls at width %d: %q and %q", width,
-			lines[0], footer,
-		)
-	}
-
-	first := "[v] spectate"
-	if key == '3' {
-		first = "[o] play demo"
-	}
-	if !strings.HasPrefix(strings.TrimSpace(footer), first) {
-		t.Errorf("unexpected footer on tab %c: %q", key, footer)
+		!strings.HasPrefix(strings.TrimSpace(header), tabs) ||
+		!strings.HasSuffix(header, modes) ||
+		!strings.Contains(controls, action) ||
+		ansi.StringWidth(controls) != ansi.StringWidth(header) {
+		t.Fatalf("controls at %d:\n%s", m.width, m.View().Content)
 	}
 }
 
-func checkScrollEdges(t *testing.T, m *Model, first, last string) {
-	t.Helper()
-	top, bottom := viewLine(m, 3), viewLine(m, 2+m.layout().Rows)
-	if !strings.HasSuffix(top, " "+first) ||
-		!strings.HasSuffix(bottom, " "+last) {
-		t.Fatalf("expected edges %s and %s:\n%s\n%s",
-			first, last, top, bottom)
-	}
-}
-
-func TestListScrollEdges(t *testing.T) {
-	m, _ := newTestModel(t)
+func TestLiveListPositions(t *testing.T) {
+	m, src := newTestModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	checkScrollEdges(t, m, "│", "│")
 	press(m, 'e')
-	checkScrollEdges(t, m, "│", "v")
 	press(m, tea.KeyEnd)
-	checkScrollEdges(t, m, "^", "│")
+	if strings.Contains(viewLine(m, 11), "3/3") {
+		t.Fatal("unexpected server position in footer")
+	}
 
+	src.servers[0].Players = scoreboardMatch().Players
+	press(m, 'r')
+	press(m, '2')
+	for _, pos := range []string{"1/4", "2/4", "3/4", "4/4"} {
+		if !strings.Contains(viewLine(m, 1), pos) {
+			t.Fatalf("missing player position %s", pos)
+		}
+		press(m, tea.KeyDown)
+	}
+	m.search("kim")
+	if !strings.Contains(viewLine(m, 1), "1/1") {
+		t.Fatal("player position did not follow search")
+	}
 }
 
 func TestSearchBelowFrame(t *testing.T) {

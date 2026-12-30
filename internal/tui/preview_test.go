@@ -13,8 +13,24 @@ import (
 )
 
 func previewText(m *Model) string {
-	_, preview, _ := strings.Cut(ansi.Strip(m.View().Content), "├─")
-	return preview
+	var rows []string
+	var left, right int
+	for line := range strings.SplitSeq(ansi.Strip(m.View().Content), "\n") {
+		if before, rest, ok := strings.Cut(line, "╔"); ok {
+			left = ansi.StringWidth(before)
+			title, _, _ := strings.Cut(rest, "╗")
+			right = left + ansi.StringWidth(title) + 2
+		}
+		if right == 0 {
+			continue
+		}
+		row := ansi.Cut(line, left, right)
+		rows = append(rows, row)
+		if strings.HasSuffix(row, "╝") {
+			break
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 func TestServerPreviewFollowsSelection(t *testing.T) {
@@ -32,7 +48,7 @@ func TestServerPreviewFollowsSelection(t *testing.T) {
 	got := previewText(m)
 	if !strings.Contains(got, "South") ||
 		!strings.Contains(got, "Top") ||
-		strings.Index(got, "Kim") < strings.Index(got, "Top") ||
+		strings.LastIndex(got, "Kim") < strings.LastIndex(got, "Top") ||
 		m.servers.cursor != 0 {
 		t.Fatalf("refresh lost server selection or frag order: %s", got)
 	}
@@ -44,7 +60,7 @@ func TestServerPreviewFollowsSelection(t *testing.T) {
 
 	press(m, '3')
 	if !strings.Contains(previewText(m), "Hub") ||
-		strings.Contains(previewText(m), "South") {
+		strings.Contains(viewLine(m, m.height-1), "Hub") {
 		t.Fatal("expected the demo preview after switching tabs")
 	}
 }
@@ -68,8 +84,9 @@ func TestServerPreviewHeight(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	if p := previewText(m); !strings.Contains(p, "Player 1/8") ||
+	if p := previewText(m); !strings.Contains(p, "║   ... ") ||
 		!strings.Contains(p, "P6") ||
+		strings.Contains(p, "P3") ||
 		strings.Contains(p, "9 min left") {
 		t.Fatalf("missing compact roster: %s", p)
 	}
@@ -77,7 +94,9 @@ func TestServerPreviewHeight(t *testing.T) {
 	for range 8 {
 		shift(m, tea.KeyDown)
 	}
-	if !strings.Contains(m.View().Content, "Ada") {
+	p := previewText(m)
+	if !strings.Contains(p, "Ada") ||
+		!strings.HasPrefix(strings.Split(p, "\n")[3], "║   ... ") {
 		t.Fatal("last player missing from preview")
 	}
 }
@@ -91,14 +110,18 @@ func TestServerPreviewTeamColumn(t *testing.T) {
 
 	preview := previewText(m)
 	header := strings.Join(strings.Fields(preview), " ")
-	if !strings.Contains(header, "Player Team Ping Frags") ||
+	if !strings.Contains(header, "Player Team Frags Ping") ||
 		!strings.Contains(header, "Ada blue") {
-		t.Fatalf("missing team on server tab:\n%s", preview)
+		t.Fatalf("missing team on server card:\n%s", preview)
 	}
-
 	press(m, tea.KeyDown)
 	if !strings.Contains(previewText(m), "Team") {
 		t.Error("unnamed team removed the Team column")
+	}
+	press(m, '2')
+	if !strings.Contains(viewLine(m, 3), "Team") ||
+		!strings.Contains(viewLine(m, 4), "blue") {
+		t.Error("missing team in Players")
 	}
 }
 
@@ -123,7 +146,7 @@ func TestDemoPreviewFollowsSelection(t *testing.T) {
 	m, _ := newTestModel(t)
 	press(m, '3')
 	g := &m.demos.archive.Games[1]
-	g.Server = "Berlin"
+	g.Server = "Berlin   Arena (red vs. blue)"
 	g.Map, g.Tag = "dm3", "mix"
 	g.Teams = []quake.Team{{Name: "red"}, {Name: "blue"}}
 	g.Time = time.Date(2026, 1, 2, 14, 30, 0, 0, time.Local)
@@ -143,8 +166,8 @@ func TestDemoPreviewFollowsSelection(t *testing.T) {
 	press(m, tea.KeyDown)
 	preview := previewText(m)
 	for _, field := range []string{
-		"Berlin", "2026-01-02 14:30", "dm3", "4on4", "mix", "Player",
-		"Team", "Eff", "P7", "P0",
+		"2026-01-02 14:30", "dm3", "4on4", "mix", "Player", "Frags",
+		"Team", "Ping", "P7", "P0", "╚═ Berlin Arena ═",
 	} {
 		if !strings.Contains(preview, field) {
 			t.Errorf("missing %q: %s", field, preview)
@@ -163,22 +186,20 @@ func TestDemoPreviewFollowsSelection(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	if preview := previewText(m); !strings.Contains(
-		preview, "Player 1/8",
-	) ||
-		!strings.Contains(preview, "P7") {
+	if preview := previewText(m); !strings.Contains(preview, "║   ... ") ||
+		!strings.Contains(preview, "> P7") {
 		t.Fatalf("compact demo: %s", preview)
 	}
 
-	for range 8 {
+	for i := 6; i >= 0; i-- {
 		shift(m, tea.KeyDown)
-	}
-	if !strings.Contains(ansi.Strip(m.View().Content), "> P0") {
-		t.Fatal("last player missing from preview")
+		if !strings.Contains(previewText(m), fmt.Sprintf("> P%d", i)) {
+			t.Fatalf("selected player P%d is hidden", i)
+		}
 	}
 }
 
-func TestDemoPreviewSharesStats(t *testing.T) {
+func TestLoadingStatsKeepsDemoCardUnchanged(t *testing.T) {
 	m, src := newTestModel(t)
 	load := keyCommand(m, '3')().(loadedMsg)
 	game := &load.archive.Games[0]
@@ -188,9 +209,10 @@ func TestDemoPreviewSharesStats(t *testing.T) {
 	}
 
 	_, fetch := m.Update(load)
+	before := previewText(m)
 	if fetch == nil ||
 		m.status().text != "" ||
-		!strings.Contains(previewText(m), "Frags") {
+		!strings.Contains(before, "Frags") {
 		t.Fatal("missing preview or unexpected loading banner")
 	}
 
@@ -201,13 +223,13 @@ func TestDemoPreviewSharesStats(t *testing.T) {
 	}
 
 	press(m, tea.KeyEsc)
-	if !strings.Contains(previewText(m), "75%") || src.statsCalls != 1 {
-		t.Fatal("expected the preview to reuse the report")
+	if after := previewText(m); after != before {
+		t.Fatalf("stats changed the card:\n%s\n%s", before, after)
 	}
 
 	press(m, tea.KeyEnter)
-	if src.statsCalls != 1 {
-		t.Fatal("opening the same scoreboard fetched another report")
+	if src.statsCalls != 1 || !strings.Contains(m.View().Content, "75%") {
+		t.Fatal("expected the dialog to reuse the report")
 	}
 }
 
@@ -230,17 +252,18 @@ func TestDemoPreviewSkipsIntermediateRows(t *testing.T) {
 	late := next()
 	selected := keyCommand(m, tea.KeyDown)
 	m.Update(late)
-	if strings.Contains(previewText(m), "75%") {
-		t.Fatal("displayed another game's report")
+	if m.demos.stats.report != nil {
+		t.Fatal("accepted another game's report")
 	}
 
 	m.Update(selected())
-	if !strings.Contains(previewText(m), "75%") || src.statsCalls != 2 {
-		t.Fatal("expected efficiency for the current game")
+	if m.demos.stats.report == nil || src.statsCalls != 2 {
+		t.Fatal("expected a report for the current game")
 	}
 
 	press(m, tea.KeyUp)
-	if !strings.Contains(previewText(m), "75%") {
+	press(m, tea.KeyEnter)
+	if !strings.Contains(m.View().Content, "75%") {
 		t.Fatal("missing report on previous row")
 	}
 }
@@ -265,8 +288,8 @@ func TestPlayerSelectionIndependentOfDemo(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	if !strings.Contains(previewText(m), "Player 2/2") ||
-		!strings.Contains(previewText(m), "> Kim") {
+	if !strings.Contains(previewText(m), "> Kim") ||
+		!strings.Contains(previewText(m), "Ada") {
 		t.Fatal("resize hid the selected player")
 	}
 
@@ -312,51 +335,25 @@ func TestShortcutsOnlyBelowFrame(t *testing.T) {
 	}
 }
 
-func TestDividerSpacing(t *testing.T) {
+func TestSingleColumnMatchCards(t *testing.T) {
 	m, _ := newTestModel(t)
 	for _, tab := range []rune{'1', '3'} {
 		press(m, tab)
-		for _, size := range [][2]int{{44, 12}, {80, 24}, {80, 32}} {
-			m.Update(
-				tea.WindowSizeMsg{
-					Width:  size[0],
-					Height: size[1],
-				},
-			)
-
-			content := ansi.Strip(m.View().Content)
-			before, after, found := strings.Cut(content, "├─")
-			if !found || !strings.Contains(before, "│ > ") {
-				t.Fatalf(
-					"divider or selection missing:\n%s",
-					content,
-				)
+		for _, size := range [][2]int{
+			{44, 12}, {80, 24}, {80, 32}, {103, 26},
+		} {
+			w, h := size[0], size[1]
+			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+			view := m.View().Content
+			if !m.layout().IsGrid() ||
+				strings.Count(view, "╔") != 1 {
+				t.Fatalf("bad layout at %v:\n%s", size, view)
 			}
-
-			_, below, _ := strings.Cut(after, "\n")
-			if size[1] == 12 {
-				if !strings.Contains(
-					strings.SplitN(below, "\n", 2)[0],
-					"Map",
-				) {
-					t.Fatalf(
-						"missing compact header:\n%s",
-						content,
-					)
+			card := previewText(m)
+			for line := range strings.SplitSeq(card, "\n") {
+				if ansi.StringWidth(line) != w {
+					t.Fatalf("misaligned card: %q", line)
 				}
-				continue
-			}
-
-			blank := "│" + strings.Repeat(" ", size[0]-2) + "│\n"
-			if !strings.HasSuffix(before, blank) ||
-				!strings.HasPrefix(below, blank+"│   Map") {
-				t.Fatalf(
-					"missing space around divider:\n%s",
-					content,
-				)
-			}
-			if size[1] == 32 && m.layout().Rows != 11 {
-				t.Error("extra rows should go to the list")
 			}
 		}
 	}

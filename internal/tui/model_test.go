@@ -195,11 +195,10 @@ func TestServerOrderWithinFormat(t *testing.T) {
 		t.Fatal("busiest server should come first")
 	}
 
-	header := strings.Trim(viewLine(m, 2), "│ ")
-	if got := strings.Join(
-		strings.Fields(ansi.Strip(header)), " ",
-	); got != "Team Team Map Tag Players Status" {
-		t.Errorf("unexpected server headers %q", got)
+	if got := previewText(m); !strings.Contains(got, "1on1") ||
+		!strings.Contains(got, "North") ||
+		!strings.Contains(got, "Pat") {
+		t.Errorf("unexpected duel card: %s", got)
 	}
 
 	press(m, tea.KeyDown)
@@ -214,7 +213,7 @@ func TestServerOrderWithinFormat(t *testing.T) {
 	send(m, tickMsg{})
 	m.search("dm")
 	if m.servers.rows[0].Name != "North" ||
-		strings.Trim(viewLine(m, 2), "│ ") != header {
+		!strings.Contains(previewText(m), "North") {
 		t.Fatal("player count order changed")
 	}
 }
@@ -344,9 +343,9 @@ func TestDemoSearchAndFrags(t *testing.T) {
 		t.Error("expected frags in the player stats")
 	}
 	press(m, tea.KeyEsc)
-	if strings.Contains(viewLine(m, 3), "112") ||
-		!strings.Contains(previewText(m), "112") {
-		t.Error("player frags should appear only in the preview")
+	if !strings.Contains(previewText(m), "112") ||
+		!strings.Contains(previewText(m), "> Ada") {
+		t.Error("missing player or frags on the selected card")
 	}
 
 	before := m.View().Content
@@ -453,10 +452,10 @@ func TestResponsiveViews(t *testing.T) {
 			if k == '2' && !strings.Contains(lines[3], "Server") {
 				t.Error("missing player server column")
 			}
-			if k == '1' &&
-				(!strings.Contains(v.Content, "Frags") ||
-					!strings.Contains(v.Content, "├─")) {
-				t.Error("missing server roster pane")
+			if k == '1' && !strings.Contains(
+				previewText(m), "Frags",
+			) {
+				t.Error("missing selected server roster")
 			}
 			if k == tea.KeyEnter && m.inStats() {
 				t.Fatal("Enter changed server preview")

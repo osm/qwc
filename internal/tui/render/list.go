@@ -12,28 +12,25 @@ import (
 
 type Tab int
 
-// List contains only the visible tab's data and the labels for its controls.
 type List struct {
-	Tab            Tab
-	ShowEmptyHint  bool
-	HasMore        bool
-	Mode, Query    string
-	Search         *SearchInput
-	Modes          []string
-	Shortcuts      []string
-	ClearHint      string
-	Cursor, Top    int
-	Servers        []quake.Server
-	Games          []quake.Game
-	Players        []quake.ActivePlayer
-	SelectedServer *quake.Server
-	Roster         Roster
+	Tab           Tab
+	ShowEmptyHint bool
+	Mode, Query   string
+	Search        *SearchInput
+	Modes         []string
+	Shortcuts     []string
+	ClearHint     string
+	RosterHint    string
+	Cursor, Top   int
+	Servers       []quake.Server
+	Games         []quake.Game
+	Players       []quake.ActivePlayer
+	Roster        Roster
 }
 
-// Roster is already ranked by frags. A negative cursor hides the selector.
+// A negative roster cursor hides the player highlight.
 type Roster struct {
 	Players     []quake.Player
-	Sheets      map[quake.Player]Sheet
 	Top, Cursor int
 }
 
@@ -44,6 +41,10 @@ const (
 )
 
 func (v List) render(width, height int, l Layout, hidden bool) string {
+	v.Top = l.Top
+	if v.RosterHint != "" && len(v.Roster.Players) > l.PlayerRows() {
+		v.Shortcuts = append(slices.Clip(v.Shortcuts), v.RosterHint)
+	}
 	frameWidth := l.Width + 4
 	indent := strings.Repeat(" ", (width-frameWidth)/2)
 	lines := make([]string, height)
@@ -56,28 +57,17 @@ func (v List) render(width, height int, l Layout, hidden bool) string {
 			)
 	}
 
-	if v.Tab == Players {
-		v.Top = l.Top
-		body := lines[1 : height-1]
-		if len(v.Players) == 0 {
-			v.drawEmpty(body, indent, l.Width)
-		} else {
-			for i, line := range v.playerTable(frameWidth, l.Rows) {
-				body[i] = indent + line
-			}
+	body := lines[1 : height-1]
+	switch {
+	case l.IsGrid():
+		v.drawGrid(body, indent, l)
+	case len(v.Players) > 0:
+		for i, line := range v.playerTable(frameWidth, l.Rows) {
+			body[i] = indent + line
 		}
-		return strings.Join(lines, "\n")
+	default:
+		v.drawEmpty(body, indent, l.Width)
 	}
-	if !hidden {
-		lines[1] = indent + border.top(frameWidth, "", "")
-		lines[height-2] = indent + border.bottom(frameWidth, "", "")
-	}
-	split := height - 2 - l.preview
-	v.drawRows(lines[2:split], indent, l.Width, hidden)
-	if !hidden && l.preview > 0 {
-		v.preview(l).draw(lines[split:height-2], indent)
-	}
-
 	return strings.Join(lines, "\n")
 }
 
@@ -96,47 +86,6 @@ func (v List) drawEmpty(lines []string, indent string, width int) {
 	for i, line := range body {
 		body[i] = indent + f.row(fit(line, width))
 	}
-}
-
-func (v List) drawRows(lines []string, indent string, width int, hidden bool) {
-	more := v.fillRows(lines, width-2)
-	if v.ShowEmptyHint {
-		v.drawEmptyHint(lines, width)
-	}
-
-	for i, row := range lines {
-		field := fit(row, width)
-		switch {
-		case hidden:
-			lines[i] = indent + "  " + field + "  "
-		case i == 1 && v.Top > 0:
-			up := highlight.Render("^")
-			lines[i] = indent + framedRow(field, up)
-		case i == len(lines)-1 && more:
-			down := highlight.Render("v")
-			lines[i] = indent + framedRow(field, down)
-		default:
-			lines[i] = indent + framed(field)
-		}
-	}
-}
-
-// Report whether any entries remain after accounting for gaps between dates.
-func (v List) fillRows(lines []string, width int) bool {
-	lines[0] = muted.Render("  " + v.columnNames(width))
-	count := len(v.Servers) + len(v.Players) + len(v.Games)
-	next := v.Top
-	for row := 1; row < len(lines) && next < count; row++ {
-		if next > v.Top && separatorBefore(v.Games, next) {
-			row++
-			if row == len(lines) {
-				break
-			}
-		}
-		lines[row] = v.tableLine(next, width)
-		next++
-	}
-	return count > 0 && (next < count || v.HasMore)
 }
 
 func selectorLabel(label string, selected bool) string {

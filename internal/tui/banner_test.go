@@ -37,9 +37,8 @@ func checkCenteredBanner(t *testing.T, m *Model, want string) {
 		t.Fatalf("expected %q centered on row %d:\n%s", text, row, view)
 	}
 
-	if m.inStats() {
-		checkRightAlignedAction(t, view, "[esc] close")
-	} else if !strings.Contains(lines[m.height-1], m.list().Shortcuts[0]) {
+	if !m.inStats() &&
+		!strings.Contains(lines[m.height-1], m.list().Shortcuts[0]) {
 		t.Errorf("banner replaced list shortcuts:\n%s", view)
 	}
 }
@@ -48,20 +47,27 @@ func bannerRow(t *testing.T, m *Model, view string, lines []string) int {
 	t.Helper()
 	row := (m.height - 1) / 2
 	if m.inStats() {
-		bottom := strings.LastIndex(view, "─┘")
-		if bottom < 0 {
-			t.Fatalf("no bottom border:\n%s", view)
+		// Match the centered dialog, ignoring cards behind it.
+		width := m.dialogLayout().Width + 6
+		left := (m.width - width) / 2
+		row = len(lines)
+		seenTop := false
+		for i, line := range lines {
+			edge := ansi.Cut(line, left, left+width)
+			if strings.HasPrefix(edge, "┌─ ") {
+				seenTop = true
+			}
+			if seenTop && strings.HasPrefix(edge, "└─") &&
+				strings.HasSuffix(edge, "─┘") {
+				row = i + 1
+				break
+			}
 		}
-
-		row = strings.Count(view[:bottom], "\n") + 1
-		if row >= len(lines) ||
-			!strings.Contains(view[:bottom], "┌─ ") {
+		if row >= len(lines) {
 			t.Fatalf("no space below dialog for banner:\n%s", view)
 		}
 		if row < len(lines)-1 {
-			// Wide screens show the list beside the dialog.
-			width := m.dialogLayout().Width + 6
-			left := (m.width - width) / 2
+			// The list can remain visible beside the dialog.
 			if strings.TrimSpace(
 				ansi.Cut(lines[row], left, left+width),
 			) != "" {

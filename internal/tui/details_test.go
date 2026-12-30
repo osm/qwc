@@ -102,7 +102,7 @@ func TestScoreboardScrollAndResize(t *testing.T) {
 	for range 31 {
 		shift(m, tea.KeyDown)
 	}
-	if m.servers.playerTop != 30 ||
+	if m.servers.playerTop != 31-m.layout().PlayerRows() ||
 		!strings.Contains(previewText(m), "Ada") {
 		t.Fatal("last player on the server is unreachable")
 	}

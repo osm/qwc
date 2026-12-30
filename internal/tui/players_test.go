@@ -73,7 +73,7 @@ func TestPlayersDirectoryLayout(t *testing.T) {
 	for _, w := range []int{44, 79, 80, 120, 160} {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 24})
 		press(m, tea.KeyHome)
-		if m.layout().Rows != 16 {
+		if m.layout().Rows != 16 || m.layout().IsGrid() {
 			t.Errorf("expected a padded table at %d", w)
 		}
 		for range m.count() {

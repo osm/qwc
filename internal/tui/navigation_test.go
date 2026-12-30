@@ -43,10 +43,10 @@ func TestDemoPagingAcrossDates(t *testing.T) {
 		games[i].Time = games[i].Time.AddDate(0, 0, -i)
 	}
 
-	rows := (m.layout().Rows + 1) / 2
+	rows := m.layout().Rows
 	press(m, tea.KeyPgDown)
 	if m.demos.cursor != rows {
-		t.Fatal("page down counted date separators as demos")
+		t.Fatal("crossing midnight changed the page size")
 	}
 	press(m, tea.KeyPgUp)
 	if m.demos.cursor != 0 {
@@ -85,37 +85,39 @@ func TestPlayersPageByFixedHeightAcrossModes(t *testing.T) {
 
 func TestPagingAcrossServerFormats(t *testing.T) {
 	m, src := newTestModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 26})
 	src.servers = nil
 	for i := range 20 {
 		s := quake.Server{Address: fmt.Sprintf("host:%d", i)}
-		s.Players = []quake.Player{{Name: "Ada"}}
-		switch {
-		case i < 9:
+		if i < 9 {
 			s.Mode = "1on1"
-		case i < 11:
-			s.Mode = "2on2"
-		default:
-			s.Mode = "4on4"
+			s.Players = make([]quake.Player, 2)
+		} else {
+			s.Mode = "ffa"
+			s.Players = make([]quake.Player, 15)
 		}
 		src.servers = append(src.servers, s)
 	}
 	press(m, 'r')
 
-	// Page back from the first duel into the taller 4on4 previews.
-	m.moveTo(19)
-	m.moveTo(11)
-	press(m, tea.KeyPgUp)
-	if m.servers.top != 7 || m.position() != 7 {
-		t.Fatalf("unexpected page before duels: %+v", m.servers.pane)
+	// Three duels fit. One FFA will take up the entire next screen.
+	m.moveTo(8)
+	if m.layout().Rows != 3 {
+		t.Fatal("expected three duels with gaps")
 	}
 	press(m, tea.KeyPgDown)
-	if m.position() != 11 {
-		t.Fatal("page down missed the first duel")
+	if m.servers.top != 9 || m.position() != 9 || m.layout().Rows != 1 {
+		t.Fatalf("unexpected page after the duels: %+v", m.servers.pane)
+	}
+	press(m, tea.KeyPgUp)
+	if m.position() != 8 {
+		t.Fatal("page up missed the last duel")
 	}
 }
 
-func TestPagingIntoDateSeparators(t *testing.T) {
+func TestPagingAcrossMultipleDays(t *testing.T) {
 	m, _ := newTestModel(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 26})
 	press(m, '3')
 	games := m.demos.archive.Games
 	for i := range games {
@@ -131,7 +133,7 @@ func TestPagingIntoDateSeparators(t *testing.T) {
 
 	m.moveTo(4)
 	press(m, tea.KeyPgUp)
-	if m.demos.cursor != 2 || m.demos.top != 2 {
+	if m.demos.cursor != 1 || m.demos.top != 1 {
 		t.Fatal("page up skipped a day")
 	}
 }
@@ -140,8 +142,6 @@ func TestPageIntoUnloadedDates(t *testing.T) {
 	m, src := newTestModel(t)
 	src.totalGames = 2 * browser.PageSize
 	press(m, '3')
-	// A gap before the last three demos leaves one screen row unused.
-	// The first new demo fits there, but has never been displayed.
 	for i := range browser.PageSize - 3 {
 		g := &m.demos.archive.Games[i]
 		g.Time = g.Time.AddDate(0, 0, 1)
