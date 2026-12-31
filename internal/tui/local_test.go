@@ -58,7 +58,8 @@ func TestLocalDemos(t *testing.T) {
 	}
 	view := ansi.Strip(m.View().Content)
 	for _, text := range []string{
-		"Hub Demos  [Local Demos]", "╔═ 4on4 ═", "dm3", "> Ada",
+		"Hub Demos  [Local Demos]", "╔═ 4on4 ═", "dm3",
+		selectedRow(54, "Ada"),
 		"< [all]  1on1  2on2  4on4 >",
 		"show match.QWZ", "2001-04-14", "1/2", "[r] rescan",
 	} {
@@ -72,7 +73,7 @@ func TestLocalDemos(t *testing.T) {
 		}
 	}
 	shift(m, tea.KeyDown)
-	if !strings.Contains(previewText(m), "> Kim") {
+	if !strings.Contains(previewText(m), selectedRow(25, "Kim")) {
 		t.Error("roster did not scroll")
 	}
 	press(m, '<')
@@ -257,7 +258,7 @@ func TestLocalQueuedRescan(t *testing.T) {
 	finishScan(m, done)
 	press(m, '4')
 	if scans != 2 || m.position() != 1 ||
-		!strings.Contains(previewText(m), "> Kim") {
+		!strings.Contains(previewText(m), selectedRow(25, "Kim")) {
 		t.Fatal("expected one queued rescan and the same player")
 	}
 }

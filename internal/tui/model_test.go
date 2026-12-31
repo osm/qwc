@@ -347,8 +347,7 @@ func TestDemoSearchAndFrags(t *testing.T) {
 		t.Error("expected frags in the player stats")
 	}
 	press(m, tea.KeyEsc)
-	if !strings.Contains(previewText(m), "112") ||
-		!strings.Contains(previewText(m), "> Ada") {
+	if !strings.Contains(previewText(m), selectedRow(112, "Ada")) {
 		t.Error("missing player or frags on the selected card")
 	}
 

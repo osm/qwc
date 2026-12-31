@@ -12,13 +12,14 @@ import (
 
 type playerColumns struct {
 	name, mapName, game, team, server int
-	stats, slots                      bool
+	gap                               string
+	ping, slots                       bool
 }
 
-// Size the directory once for the whole list. Keep the player, map and
-// server visible at every width, and give spare cells to server names.
+// Keep frags, player, map and server visible at every width. Give spare
+// cells to server names.
 func measureColumns(width int, players []quake.ActivePlayer) playerColumns {
-	name, mapName, mode, team := 10, 6, 4, 4
+	name, mapName, mode, team := 9, 6, 4, 4
 	for _, p := range players {
 		name = max(name, ansi.StringWidth(p.Name))
 		mapName = max(mapName, ansi.StringWidth(p.Server.Map))
@@ -27,7 +28,10 @@ func measureColumns(width int, players []quake.ActivePlayer) playerColumns {
 	}
 	c := playerColumns{
 		name: min(name, 16), mapName: min(mapName, 12),
-		stats: width >= 66, slots: width >= 108,
+		gap: "  ", ping: width >= 66, slots: width >= 108,
+	}
+	if !c.ping {
+		c.gap = " "
 	}
 	if width >= 50 {
 		c.game = min(mode, 6)
@@ -39,15 +43,15 @@ func measureColumns(width int, players []quake.ActivePlayer) playerColumns {
 		c.name = max(c.name, 12)
 		c.game, c.team = 13, 6
 	}
-	room := rosterTextWidth(width) - 4 // Gaps between name, map and server.
+	room := rosterTextWidth(width) - fragWidth - 2*len(c.gap)
 	if c.game > 0 {
-		room -= c.game + 2
+		room -= c.game + len(c.gap)
 	}
 	if c.team > 0 {
-		room -= c.team + 2
+		room -= c.team + len(c.gap)
 	}
-	if c.stats {
-		room -= 12
+	if c.ping {
+		room -= pingWidth
 	}
 	if c.slots {
 		room -= 9
@@ -105,17 +109,18 @@ func (c playerColumns) row(p quake.ActivePlayer, header bool) string {
 	}
 
 	var row strings.Builder
-	row.WriteString(fit(name, c.name) + "  " + fit(mapName, c.mapName))
+	row.WriteString(fragColumn(frags))
+	row.WriteString(fit(name, c.name) + c.gap + fit(mapName, c.mapName))
 	if c.game > 0 {
-		row.WriteString("  " + fit(game, c.game))
+		row.WriteString(c.gap + fit(game, c.game))
 	}
 	if c.team > 0 {
-		row.WriteString("  " + fit(team, c.team))
+		row.WriteString(c.gap + fit(team, c.team))
 	}
-	if c.stats {
-		row.WriteString(statColumns(frags, ping, 1))
+	if c.ping {
+		row.WriteString(pingColumn(ping))
 	}
-	row.WriteString("  " + fit(server, c.server))
+	row.WriteString(c.gap + fit(server, c.server))
 	if c.slots {
 		fmt.Fprintf(&row, "  %7s", ansi.Truncate(slots, 7, ""))
 	}

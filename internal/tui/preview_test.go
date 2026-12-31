@@ -12,6 +12,10 @@ import (
 	"github.com/osm/qwc/internal/quake"
 )
 
+func selectedRow(frags int, name string) string {
+	return fmt.Sprintf("> %5d  %s", frags, name)
+}
+
 func previewText(m *Model) string {
 	var rows []string
 	var left, right int
@@ -110,7 +114,7 @@ func TestServerPreviewTeamColumn(t *testing.T) {
 
 	preview := previewText(m)
 	header := strings.Join(strings.Fields(preview), " ")
-	if !strings.Contains(header, "Player Team Frags Ping") ||
+	if !strings.Contains(header, "Frags Player Team Ping") ||
 		!strings.Contains(header, "Ada blue") {
 		t.Fatalf("missing team on server card:\n%s", preview)
 	}
@@ -177,7 +181,7 @@ func TestDemoPreviewFollowsSelection(t *testing.T) {
 	if strings.Index(preview, "P7") > strings.Index(
 		preview, "P0",
 	) ||
-		!strings.Contains(preview, "> P7") ||
+		!strings.Contains(preview, selectedRow(7, "P7")) ||
 		m.inStats() {
 		t.Fatalf(
 			"unexpected demo scoreboard: %s",
@@ -187,13 +191,14 @@ func TestDemoPreviewFollowsSelection(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
 	if preview := previewText(m); !strings.Contains(preview, "║    ... ") ||
-		!strings.Contains(preview, "> P7") {
+		!strings.Contains(preview, selectedRow(7, "P7")) {
 		t.Fatalf("compact demo: %s", preview)
 	}
 
 	for i := 6; i >= 0; i-- {
 		shift(m, tea.KeyDown)
-		if !strings.Contains(previewText(m), fmt.Sprintf("> P%d", i)) {
+		name := fmt.Sprintf("P%d", i)
+		if !strings.Contains(previewText(m), selectedRow(i, name)) {
 			t.Fatalf("selected player P%d is hidden", i)
 		}
 	}
@@ -280,7 +285,7 @@ func TestPlayerSelectionIndependentOfDemo(t *testing.T) {
 
 	shift(m, tea.KeyDown)
 	shift(m, tea.KeyDown)
-	if !strings.Contains(previewText(m), "> Kim") ||
+	if !strings.Contains(previewText(m), selectedRow(104, "Kim")) ||
 		m.demos.cursor != selected ||
 		m.demos.top != top ||
 		src.gameCalls != 1 {
@@ -288,13 +293,13 @@ func TestPlayerSelectionIndependentOfDemo(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	if !strings.Contains(previewText(m), "> Kim") ||
+	if !strings.Contains(previewText(m), selectedRow(104, "Kim")) ||
 		!strings.Contains(previewText(m), "Ada") {
 		t.Fatal("resize hid the selected player")
 	}
 
 	shift(m, tea.KeyUp)
-	if !strings.Contains(previewText(m), "> Ada") {
+	if !strings.Contains(previewText(m), selectedRow(112, "Ada")) {
 		t.Fatal("shift+up did not reveal the first player")
 	}
 
@@ -302,7 +307,7 @@ func TestPlayerSelectionIndependentOfDemo(t *testing.T) {
 	press(m, tea.KeyDown)
 	if m.demos.cursor != selected+1 ||
 		m.demos.roster.cursor != 0 ||
-		!strings.Contains(previewText(m), "> Ada") {
+		!strings.Contains(previewText(m), selectedRow(112, "Ada")) {
 		t.Fatal("next demo should select the highest fragger")
 	}
 }

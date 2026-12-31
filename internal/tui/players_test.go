@@ -27,7 +27,7 @@ func TestPlayersTab(t *testing.T) {
 	}
 
 	header := strings.Join(strings.Fields(viewLine(m, 3)), " ")
-	if header != "║ Player Map Mode Team Frags Ping Server ║" {
+	if header != "║ Frags Player Map Mode Team Ping Server ║" {
 		t.Fatalf("player header: %s", header)
 	}
 
@@ -55,7 +55,7 @@ func TestPlayerSearch(t *testing.T) {
 	send(m, tea.PasteMsg{Content: "kim dm3"})
 	press(m, tea.KeyEnter)
 	if m.count() != 1 || m.selectedServer().Name != "South" ||
-		!strings.Contains(viewLine(m, 4), "> Kim") {
+		!strings.Contains(viewLine(m, 4), selectedRow(0, "Kim")) {
 		t.Errorf("player search:\n%s", m.View().Content)
 	}
 
@@ -86,9 +86,10 @@ func TestPlayersDirectoryLayout(t *testing.T) {
 		for range m.count() {
 			line := viewLine(m, 4+m.players.cursor)
 			p := m.players.rows[m.players.cursor]
+			selected := selectedRow(p.Frags, p.Name)
 			if !strings.Contains(line, p.Server.Name) ||
 				!strings.Contains(line, p.Server.Map) ||
-				!strings.Contains(line, "> "+p.Name) {
+				!strings.Contains(line, selected) {
 				t.Fatalf("wrong player at %d: %s", w, line)
 			}
 			press(m, tea.KeyDown)
@@ -109,7 +110,8 @@ func TestPlayersShowSelectedServer(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
 	row := viewLine(m, 4)
 	for _, want := range []string{
-		"4on4 mix", "dm2", "Fartshaker SA Antilag #1", "3/8", "> Last",
+		"4on4 mix", "dm2", "Fartshaker SA Antilag #1", "3/8",
+		selectedRow(-2, "Last"),
 	} {
 		if !strings.Contains(row, want) {
 			t.Fatalf("missing %q on row: %s", want, row)
@@ -241,7 +243,7 @@ func TestPlayerScrolling(t *testing.T) {
 		}
 		if !strings.Contains(lines[6], "Player39") ||
 			!strings.Contains(lines[6], "North") ||
-			!strings.Contains(lines[7], "> Kim") ||
+			!strings.Contains(lines[7], selectedRow(0, "Kim")) ||
 			!strings.Contains(lines[7], "South") {
 			t.Fatalf("unexpected player or server at width %d", w)
 		}
@@ -250,11 +252,11 @@ func TestPlayerScrolling(t *testing.T) {
 	want := m.players.cursor - m.layout().Rows
 	press(m, tea.KeyPgUp)
 	if m.players.cursor != want ||
-		!strings.Contains(m.View().Content, "> Player36") {
+		!strings.Contains(viewLine(m, 4), selectedRow(0, "Player36")) {
 		t.Error("page up should use the directory height")
 	}
 	press(m, tea.KeyHome)
-	if !strings.Contains(viewLine(m, 4), "> Ada") {
+	if !strings.Contains(viewLine(m, 4), selectedRow(0, "Ada")) {
 		t.Error("home should return to the first player")
 	}
 }

@@ -23,7 +23,7 @@ func TestPlayerDirectoryWidths(t *testing.T) {
 			view := Screen{List: v}.Draw(w, h)
 			plain := ansi.Strip(view)
 			if strings.Count(plain, "\n") != h-1 ||
-				strings.Count(plain, "> 地") != 1 {
+				strings.Count(plain, ">     0  地") != 1 {
 				t.Fatalf("at %dx%d:\n%s", w, h, plain)
 			}
 			for line := range strings.SplitSeq(view, "\n") {
@@ -43,7 +43,8 @@ func TestPlayerNameWidth(t *testing.T) {
 	for _, width := range []int{46, 62, 74, 94} {
 		cols := measureColumns(width, []quake.ActivePlayer{row})
 		line := cols.row(row, false)
-		if !strings.HasPrefix(line, row.Name+"  dm2") {
+		fields := strings.Join(strings.Fields(line), " ")
+		if !strings.HasPrefix(fields, "0 "+row.Name+" dm2") {
 			t.Errorf("misaligned map at %d: %s", width, line)
 		}
 	}

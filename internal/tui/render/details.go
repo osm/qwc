@@ -140,7 +140,7 @@ func (c matchCard) player(i, width int) string {
 	if c.local && p.Ping <= 0 {
 		ping = "-"
 	}
-	line := c.columns(p.Name, team, frags, ping, width)
+	line := c.columns(frags, p.Name, team, ping, width)
 	return playerRow(p.Colors, line, i == c.roster.Cursor)
 }
 
@@ -148,7 +148,7 @@ func (c matchCard) heading(width int) string {
 	if c.solo != nil {
 		return soloRow("Player", "Monsters", "Secrets", width)
 	}
-	return c.columns("Player", "Team", "Frags", "Ping", width)
+	return c.columns("Frags", "Player", "Team", "Ping", width)
 }
 
 func tally(count, total int) string {
@@ -161,14 +161,19 @@ func soloRow(name, kills, secrets string, width int) string {
 }
 
 func (c matchCard) columns(
-	name, team, frags, ping string, width int,
+	frags, name, team, ping string, width int,
 ) string {
-	gap := min(6, 1+(width-33)/8)
-	tail := statColumns(frags, ping, gap)
+	nameWidth := width - fragWidth - pingWidth
+	var teamColumn string
 	if showsTeam(c.Mode) {
-		nameWidth := width/2 - 2
-		teamWidth := width - nameWidth - 2 - len(tail)
-		return fit(name, nameWidth) + "  " + fit(team, teamWidth) + tail
+		nameWidth = width/2 - 2
+		room := width - fragWidth - nameWidth - pingWidth
+		gap := "  "
+		if room < len("  Team") {
+			gap = " "
+		}
+		teamColumn = gap + fit(team, room-len(gap))
 	}
-	return alignEnds(name, tail, width)
+	return fragColumn(frags) + fit(name, nameWidth) +
+		teamColumn + pingColumn(ping)
 }

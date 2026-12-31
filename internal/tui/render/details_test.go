@@ -73,6 +73,7 @@ func TestTwoFullRosters(t *testing.T) {
 func TestCardRosterColumns(t *testing.T) {
 	p := quake.Player{
 		Name: "BLooD_DoG(D_P)", Team: "blue", Frags: -12, Ping: 36,
+		Colors: quake.Colors{Top: 12, Bottom: 4, Set: true},
 	}
 	v, g := demoPreviewList()
 	g.Players = []quake.Player{p}
@@ -90,12 +91,39 @@ func TestCardRosterColumns(t *testing.T) {
 		pre, _, ok := strings.Cut(row, "blue")
 		col, _, _ := strings.Cut(head, "Team")
 		values := strings.Join(strings.Fields(row), " ")
-		if !ok || !strings.Contains(row, "> "+p.Name) ||
-			!strings.HasSuffix(values, "-12 36 ║") ||
+		if !ok || !strings.Contains(head, "Frags  Player") ||
+			!strings.Contains(row, "▀▀   -12  "+p.Name) ||
+			values != "║ ▀▀ -12 "+p.Name+" blue 36 ║" ||
 			ansi.StringWidth(pre) != ansi.StringWidth(col) {
 			t.Fatalf("width %d:\n%s\n%s", w, head, row)
 		}
 	}
+}
+
+func TestLocalCardWithoutScores(t *testing.T) {
+	r := quake.Round{Match: quake.Match{
+		Mode: "ffa", Tag: "Roster",
+		Players: []quake.Player{{Name: "Ada"}},
+	}}
+	v := List{Tab: LocalDemos, Recordings: []quake.Recording{
+		{Rounds: []quake.Round{r}},
+	}}
+	check := func(header, row string) {
+		t.Helper()
+		lines := v.card(0).lines(39, 1)
+		for i, want := range []string{header, row} {
+			got := ansi.Strip(lines[2+i])
+			if strings.Join(strings.Fields(got), " ") != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		}
+	}
+	check("║ Frags Player Ping ║", "║ - Ada - ║")
+
+	v.Recordings[0].Rounds[0].Solo = &quake.SoloStats{
+		Monsters: 11, TotalMonsters: 12, Secrets: 1, TotalSecrets: 2,
+	}
+	check("║ Player Monsters Secrets ║", "║ Ada 11/12 1/2 ║")
 }
 
 func TestServerCardLabels(t *testing.T) {

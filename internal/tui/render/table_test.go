@@ -25,19 +25,19 @@ func TestPlayerTableColumns(t *testing.T) {
 		width          int
 		labels, values string
 	}{
-		{44, "Player Map Server", "Ada dm2 North"},
-		{50, "Player Map Mode Server", "Ada dm2 4on4 North"},
+		{44, "Frags Player Map Server", "23 Ada dm2 North"},
+		{50, "Frags Player Map Mode Server", "23 Ada dm2 4on4 North"},
 		{
-			66, "Player Map Mode Frags Ping Server",
-			"Ada dm2 4on4 23 19 North",
+			66, "Frags Player Map Mode Ping Server",
+			"23 Ada dm2 4on4 19 North",
 		},
 		{
-			76, "Player Map Mode Team Frags Ping Server",
-			"Ada dm2 4on4 blue 23 19 North",
+			76, "Frags Player Map Mode Team Ping Server",
+			"23 Ada dm2 4on4 blue 19 North",
 		},
 		{
-			108, "Player Map Game Team Frags Ping Server Slots",
-			"Ada dm2 4on4 ladder blue 23 19 North 0/8",
+			108, "Frags Player Map Game Team Ping Server Slots",
+			"23 Ada dm2 4on4 ladder blue 19 North 0/8",
 		},
 	} {
 		c := measureColumns(tc.width, []quake.ActivePlayer{player})
@@ -75,16 +75,20 @@ func TestPlayerTableSelection(t *testing.T) {
 		!strings.HasSuffix(view, "═╝") {
 		t.Fatalf("unexpected player frame:\n%s", view)
 	}
-	if strings.Count(view, "> ") != 1 || !strings.Contains(view, "> Kim") {
+	if strings.Count(view, "> ") != 1 ||
+		!strings.Contains(view, ">     0  Kim") {
 		t.Fatalf("unexpected selection:\n%s", view)
 	}
 
 	p := &v.Players[v.Cursor]
 	p.Colors = quake.Colors{Top: 12, Bottom: 4, Set: true}
+	p.Frags = 123
 	row := measureColumns(80, v.Players).row(*p, false)
 	want := playerMark(p.Colors) + selectedPlayer.Render(ansi.Strip(row))
 	edge := highlight.Render("║")
-	if got := v.playerTable(80, 10)[4]; got != edge+" "+want+" "+edge {
+	got := v.playerTable(80, 10)[4]
+	if got != edge+" "+want+" "+edge ||
+		!strings.Contains(ansi.Strip(got), "▀▀   123  Kim") {
 		t.Errorf("selected player lost colors or highlight: %q", got)
 	}
 }

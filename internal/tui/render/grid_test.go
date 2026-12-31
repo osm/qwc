@@ -179,7 +179,7 @@ func TestLiveScoreHidden(t *testing.T) {
 		view := ansi.Strip(Screen{List: v}.Draw(w, 24))
 		lines := strings.Split(view, "\n")
 		header := strings.Join(strings.Fields(lines[3]), " ")
-		if header != "║ Player Frags Ping ║" ||
+		if header != "║ Frags Player Ping ║" ||
 			strings.Count(view, "Ada") != 1 ||
 			strings.Count(view, "Pat") != 1 ||
 			!strings.Contains(view, "2/2") {

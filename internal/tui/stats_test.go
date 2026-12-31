@@ -61,10 +61,10 @@ func TestDemoRosterWithLoadedStats(t *testing.T) {
 		card := previewText(m)
 		rest := strings.Join(strings.Fields(card), " ")
 		for _, want := range []string{
-			"║ Player Team Frags Ping ║",
-			"║ > Kim blue 21 0 ║",
-			"║ Ada red 5 0 ║",
-			"║ Jo blue 5 0 ║",
+			"║ Frags Player Team Ping ║",
+			"║ > 21 Kim blue 0 ║",
+			"║ 5 Ada red 0 ║",
+			"║ 5 Jo blue 0 ║",
 		} {
 			var ok bool
 			if _, rest, ok = strings.Cut(rest, want); !ok {
@@ -104,7 +104,7 @@ func TestPlayerDialog(t *testing.T) {
 
 	press(m, tea.KeyEsc)
 	if m.inStats() ||
-		!strings.Contains(ansi.Strip(m.View().Content), "> Ada") {
+		!strings.Contains(previewText(m), selectedRow(5, "Ada")) {
 		t.Fatal("lost player on return")
 	}
 }
@@ -115,7 +115,7 @@ func TestCompactStatsScrolling(t *testing.T) {
 	shift(m, tea.KeyDown)
 	shift(m, tea.KeyDown)
 	if m.demos.roster.top != 0 ||
-		!strings.Contains(ansi.Strip(m.View().Content), "> Jo") {
+		!strings.Contains(previewText(m), selectedRow(5, "Jo")) {
 		t.Fatal("last player not visible")
 	}
 
@@ -215,7 +215,7 @@ func TestStatsArrowNavigation(t *testing.T) {
 	press(m, tea.KeyEsc)
 	if m.inStats() ||
 		m.demos.roster.top != 0 ||
-		!strings.Contains(ansi.Strip(m.View().Content), "> Jo") {
+		!strings.Contains(previewText(m), selectedRow(10, "Jo")) {
 		t.Fatal("last viewed player hidden")
 	}
 }
@@ -327,7 +327,7 @@ func TestStatsRetry(t *testing.T) {
 
 	press(m, tea.KeyEsc)
 	if strings.Contains(previewText(m), "Eff") ||
-		!strings.Contains(previewText(m), "> Ada") {
+		!strings.Contains(previewText(m), selectedRow(112, "Ada")) {
 		t.Fatal("wrong roster after retry")
 	}
 

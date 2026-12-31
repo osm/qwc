@@ -116,7 +116,7 @@ func TestDemoGrid(t *testing.T) {
 	if first() != nil || src.statsCalls != 1 ||
 		strings.Contains(view, "Eff") ||
 		strings.Contains(view, "75%") ||
-		!strings.Contains(view, "> Winner1") {
+		!strings.Contains(view, selectedRow(20, "Winner1")) {
 		t.Fatalf("unexpected demo grid after loading stats:\n%s", view)
 	}
 	shift(m, tea.KeyDown)
@@ -185,7 +185,7 @@ func TestGridResizeAndPendingPage(t *testing.T) {
 	} {
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 		view := ansi.Strip(m.View().Content)
-		if !strings.Contains(view, "> Kim") ||
+		if !strings.Contains(view, selectedRow(104, "Kim")) ||
 			m.demos.cursor != browser.PageSize-2 {
 			t.Fatalf("resize to %v lost selection:\n%s", size, view)
 		}
@@ -197,7 +197,7 @@ func TestGridResizeAndPendingPage(t *testing.T) {
 	m.Update(fetch())
 	if m.demos.cursor != browser.PageSize-2+rows ||
 		m.demos.top%4 != 0 ||
-		!strings.Contains(ansi.Strip(m.View().Content), "> Ada") {
+		!strings.Contains(previewText(m), selectedRow(112, "Ada")) {
 		t.Fatal("pending page did not fit the resized grid")
 	}
 }

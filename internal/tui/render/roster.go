@@ -11,7 +11,7 @@ import (
 	"github.com/osm/qwc/internal/quake"
 )
 
-// Both rosters reserve the frame, the color block and a gap before names.
+// Both rosters reserve the frame, the color block and its trailing gap.
 func rosterTextWidth(width int) int { return width - 4 - len(blankMark) }
 
 func (f frame) rosterLines(width, players int, heading string) []string {
@@ -37,9 +37,19 @@ func playerRow(colors quake.Colors, line string, selected bool) string {
 	return selectedPlayer.Render(cursorMark + line)
 }
 
-func statColumns(frags, last string, gap int) string {
-	stats := fmt.Sprintf("  %5s%*s%4s", frags, gap, "", last)
-	return ansi.Truncate(stats, 11+gap, "...")
+const (
+	fragWidth = len("Frags") + 2
+	pingWidth = len("Ping") + 2
+)
+
+func fragColumn(frags string) string {
+	const w = fragWidth - 2
+	return fmt.Sprintf("%*s  ", w, ansi.Truncate(frags, w, "..."))
+}
+
+func pingColumn(ping string) string {
+	const w = pingWidth - 2
+	return fmt.Sprintf("  %*s", w, ansi.Truncate(ping, w, "..."))
 }
 
 func showsTeam(mode string) bool { return mode != "1on1" && mode != "ffa" }
