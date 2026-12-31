@@ -16,6 +16,7 @@ import (
 	"github.com/osm/quake/packet/command/print"
 	"github.com/osm/quake/packet/command/serverdata"
 	"github.com/osm/quake/packet/command/serverinfo"
+	"github.com/osm/quake/packet/command/stufftext"
 	"github.com/osm/quake/packet/command/updatefrags"
 	"github.com/osm/quake/packet/command/updateping"
 	"github.com/osm/quake/packet/command/updateuserinfo"
@@ -116,6 +117,44 @@ func TestMVD(t *testing.T) {
 		if r := d.Rounds[1]; len(r.Players) != 1 || r.Map != "dm4" ||
 			r.Players[0].Name != "Kim" || r.Tag != "Roster" {
 			t.Fatalf("second round: %+v", r)
+		}
+	}
+}
+
+func TestCTFMode(t *testing.T) {
+	var raw bytes.Buffer
+	round := func(dir string, info message) {
+		body := packet(&serverdata.Command{
+			IsMVD: true, ProtocolVersion: protocol.VersionQW,
+			GameDirectory: dir,
+		}, info, &modellist.Command{
+			ProtocolVersion: protocol.VersionQW,
+			Models: []string{
+				"maps/e2m2.bsp", "progs/flag.mdl",
+			},
+		})
+		raw.Write(frame([]byte{0, mvd.DemoAll}, body))
+	}
+	// PureCTF uses a numeric mode. KTX advertises CTF in the mode.
+	round("ctf", &serverinfo.Command{Key: "mode", Value: "1"})
+	round("qw", &stufftext.Command{
+		String: "fullserverinfo \"\\mode\\1\\*gamedir\\CTF\"\n",
+	})
+	round("qw", &serverinfo.Command{Key: "mode", Value: "ctf-instagib"})
+	round("qw", &serverinfo.Command{Key: "hostname", Value: "DM & CTF"})
+	round("qw", &serverinfo.Command{Key: "mode", Value: "ctf"})
+	raw.Write(frame([]byte{0, mvd.DemoAll}, packet(
+		&serverinfo.Command{Key: "mode", Value: "4on4"},
+	)))
+
+	d, err := Extract(t.Context(), &raw, "2004_4on4_red_vs_blue_e2m2.mvd")
+	want := []string{"ctf", "ctf", "ctf", "4on4", "4on4"}
+	if err != nil || len(d.Rounds) != len(want) {
+		t.Fatalf("rounds: %+v, %v", d.Rounds, err)
+	}
+	for i, r := range d.Rounds {
+		if r.Mode != want[i] {
+			t.Errorf("round %d: %q, want %q", i, r.Mode, want[i])
 		}
 	}
 }

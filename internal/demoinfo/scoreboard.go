@@ -36,6 +36,7 @@ type scoreboard struct {
 	round               quake.Round
 	slots               [256]slot
 	teamplay, demoName  string
+	gameDir, serverMode string
 	packets, badPackets int
 	scored, final       bool
 }
@@ -89,6 +90,11 @@ func (s *scoreboard) server(key, value string) {
 	switch key {
 	case "hostname":
 		s.round.Server = label(value)
+	case "*gamedir", "gamedir":
+		s.gameDir = value
+	case "mode", "gametype":
+		// KTX can append modifiers to the mode, e.g. ctf-instagib.
+		s.serverMode, _, _ = strings.Cut(value, "-")
 	case "teamplay":
 		s.teamplay = value
 	case "serverdemo":
@@ -116,6 +122,7 @@ func (s *scoreboard) update(data *svc.GameData) {
 			s.slots = [256]slot{}
 			s.scored, s.final = false, false
 			s.teamplay, s.demoName = "", ""
+			s.gameDir, s.serverMode = q.GameDirectory, ""
 			s.round.Title = label(q.LevelName)
 			if data.IsNQ {
 				s.round.Title = label(q.SignOnMessage)

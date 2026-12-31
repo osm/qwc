@@ -15,10 +15,21 @@ import (
 
 func writeLocal(t *testing.T, path string, frags byte) {
 	t.Helper()
-	// MVD dem_all record with a name and a score.
+	// A name and a score.
 	body := []byte{13, 0, 0x0e, ' ', 'A', 'd', 'a', 0, 14, 0, frags, 0}
+	writeFrame(t, path, body)
+}
+
+func writeFrame(t *testing.T, path string, body []byte) {
+	t.Helper()
 	le := binary.LittleEndian
-	prefix := le.AppendUint32([]byte{0, 6}, uint32(len(body)))
+	var prefix []byte
+	if filepath.Ext(path) == ".dem" {
+		prefix = le.AppendUint32([]byte("-1\n"), uint32(len(body)))
+		prefix = append(prefix, make([]byte, 12)...)
+	} else {
+		prefix = le.AppendUint32([]byte{0, 6}, uint32(len(body)))
+	}
 	err := os.WriteFile(path, append(prefix, body...), 0600)
 	if err != nil {
 		t.Fatal(err)
@@ -127,8 +138,8 @@ func TestLibraryResume(t *testing.T) {
 
 func TestUpgradeDates(t *testing.T) {
 	l := Library{Dir: t.TempDir(), CacheDir: t.TempDir()}
-	const dated = "20261105-2141_dm3.mvd"
-	const copied = "copy.mvd"
+	const dated = "20261105-2141_dm3.dem"
+	const copied = "copy.dem"
 	for _, name := range []string{dated, copied} {
 		writeLocal(t, filepath.Join(l.Dir, name), 10)
 	}
@@ -146,19 +157,16 @@ func TestUpgradeDates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Only the demo with a file timestamp needs another decode.
-	for _, pending := range []int{1, 0} {
-		got := scan(t, l, pending)
-		if got[copied].Date != "" || got[dated].TimeOfDay != "2141" {
-			t.Fatal("expected an undated copy and a timed match")
-		}
+	got := scan(t, l, 0)
+	if got[copied].Date != "" || got[dated].TimeOfDay != "2141" {
+		t.Fatal("expected an undated copy and a timed match")
 	}
 }
 
 func TestUpgradeDemoLabels(t *testing.T) {
 	l := Library{Dir: t.TempDir(), CacheDir: t.TempDir()}
-	writeLocal(t, filepath.Join(l.Dir, "a.mvd"), 1)
-	writeLocal(t, filepath.Join(l.Dir, "b.mvd"), 2)
+	writeLocal(t, filepath.Join(l.Dir, "a.dem"), 1)
+	writeLocal(t, filepath.Join(l.Dir, "b.dem"), 2)
 	scan(t, l, 2)
 	path, err := l.cachePath(l.Dir)
 	if err != nil {
@@ -166,7 +174,7 @@ func TestUpgradeDemoLabels(t *testing.T) {
 	}
 	c := loadCache(path)
 	c.Version = 3
-	c.Files["a.mvd"].Rounds[0].Players[0].Name = "\ufffd Ada"
+	c.Files["a.dem"].Rounds[0].Players[0].Name = "\ufffd Ada"
 	if err := c.save(path); err != nil {
 		t.Fatal(err)
 	}
@@ -174,9 +182,37 @@ func TestUpgradeDemoLabels(t *testing.T) {
 	// Re-read just the damaged entry, then reuse the repaired cache.
 	for _, pending := range []int{1, 0} {
 		got := scan(t, l, pending)
-		name := got["a.mvd"].Preview().Players[0].Name
+		name := got["a.dem"].Preview().Players[0].Name
 		if name != ". Ada" {
 			t.Fatalf("player name = %q", name)
+		}
+	}
+}
+
+func TestUpgradeDemoModes(t *testing.T) {
+	l := Library{Dir: t.TempDir(), CacheDir: t.TempDir()}
+	const name = "4on4_red_vs_blue.mvd"
+	// Serverinfo with the game directory, then a player name.
+	body := []byte("\x34*gamedir\x00ctf\x00\x0d\x00Ada\x00")
+	writeFrame(t, filepath.Join(l.Dir, name), body)
+	writeLocal(t, filepath.Join(l.Dir, "run.dem"), 1)
+	scan(t, l, 2)
+	path, err := l.cachePath(l.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := loadCache(path)
+	c.Version = 4
+	c.Files[name].Rounds[0].Mode = "4on4"
+	if err := c.save(path); err != nil {
+		t.Fatal(err)
+	}
+
+	// Only the QuakeWorld recording needs to be decoded again.
+	for _, pending := range []int{1, 0} {
+		got := scan(t, l, pending)
+		if mode := got[name].Preview().Mode; mode != "ctf" {
+			t.Fatalf("mode = %q", mode)
 		}
 	}
 }

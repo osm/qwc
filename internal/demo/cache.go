@@ -20,7 +20,7 @@ type entry struct {
 }
 
 // Bump the version when changes to the decoder require reindexing.
-const cacheVersion = 4
+const cacheVersion = 5
 
 type cache struct {
 	Version int
@@ -53,6 +53,15 @@ func loadCache(path string) cache {
 		fallthrough
 	case 3:
 		maps.DeleteFunc(c.Files, hasBrokenLabels)
+		fallthrough
+	case 4:
+		// Older caches lack the QuakeWorld game directory and mode
+		// needed to distinguish CTF from ordinary team games.
+		maps.DeleteFunc(c.Files, func(name string, e entry) bool {
+			format := quake.DemoFormat(name)
+			return len(e.Rounds) > 0 &&
+				strings.TrimSuffix(format, ".GZ") != "DEM"
+		})
 	case cacheVersion:
 	default:
 		return cache{}
@@ -79,8 +88,7 @@ func hasBrokenLabels(_ string, e entry) bool {
 	return false
 }
 
-// Older caches used file timestamps even for undated demos. Reuse
-// year-prefixed entries and check the remaining QW demos for match dates.
+// Older caches used file timestamps even for undated demos.
 func upgradeDates(files map[string]entry) {
 	for name, e := range files {
 		if !e.Estimated {
@@ -89,12 +97,6 @@ func upgradeDates(files map[string]entry) {
 		e.Date, e.Estimated = demoinfo.FileDate(
 			name, time.Unix(0, e.Modified),
 		)
-		base := strings.TrimSuffix(strings.ToLower(name), ".gz")
-		if e.Date == "" && e.Status != "Unreadable" &&
-			!strings.HasSuffix(base, ".dem") {
-			delete(files, name)
-			continue
-		}
 		files[name] = e
 	}
 }

@@ -46,7 +46,11 @@ func TestLocalDemos(t *testing.T) {
 		_ context.Context, send func([]quake.Recording, int),
 	) error {
 		scans++
-		send(recordings(), 0)
+		rows := recordings()
+		rows[0].Rounds = []quake.Round{
+			{Match: quake.Match{Mode: "ctf", Map: "e2m2"}},
+		}
+		send(rows, 0)
 		return nil
 	}
 	m := New(t.Context(), src, Options{StartLocal: true, ScanLocal: scan})
@@ -60,7 +64,7 @@ func TestLocalDemos(t *testing.T) {
 	for _, text := range []string{
 		"Hub Demos  [Local Demos]", "╔═ 4on4 ═", "dm3",
 		selectedRow(54, "Ada"),
-		"< [all]  1on1  2on2  4on4 >",
+		"< [all]  1on1  2on2  4on4  ctf >",
 		"show match.QWZ", "2001-04-14", "1/2", "[r] rescan",
 	} {
 		if !strings.Contains(view, text) {
@@ -77,12 +81,23 @@ func TestLocalDemos(t *testing.T) {
 		t.Error("roster did not scroll")
 	}
 	press(m, '<')
+	if m.local.search.Mode != "ctf" || m.count() != 1 {
+		t.Fatal("expected all to wrap back to ctf")
+	}
+	press(m, '<')
 	if m.local.search.Mode != "4on4" {
-		t.Fatal("expected all to wrap back to 4on4")
+		t.Fatal("expected 4on4 before ctf")
+	}
+	press(m, '/')
+	send(m, tea.PasteMsg{Content: "mode:CTF"})
+	press(m, tea.KeyEnter)
+	if m.count() != 1 || m.local.selected().Preview().Map != "e2m2" ||
+		!strings.Contains(previewText(m), "╔═ ctf ═") {
+		t.Fatal("mode:ctf should show only the CTF match")
 	}
 	press(m, '>')
 	if m.local.search.Mode != "all" || m.count() != 2 {
-		t.Fatal("expected 4on4 to wrap forward to all recordings")
+		t.Fatal("expected ctf to wrap forward to all recordings")
 	}
 	press(m, '>')
 	if m.count() != 1 || m.local.selected().Choice != 1 {

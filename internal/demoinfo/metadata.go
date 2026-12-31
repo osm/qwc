@@ -94,7 +94,7 @@ func (s *scoreboard) finish() {
 		}
 	}
 	even := groupTeams(r, s.teamplay)
-	r.Mode = gameMode(*r, even, s.teamplay, s.demoName, d.Filename())
+	r.Mode = s.gameMode(even)
 	switch {
 	case r.Solo != nil && s.final:
 		r.Tag = "Complete"
@@ -163,13 +163,17 @@ func groupTeams(r *quake.Round, teamplay string) bool {
 	return first*2 == len(r.Players)
 }
 
-func gameMode(
-	r quake.Round, even bool, teamplay string, names ...string,
-) string {
+func (s *scoreboard) gameMode(even bool) string {
+	r := &s.round
 	if r.Solo != nil {
 		return "solo"
 	}
-	for _, name := range names {
+	// PureCTF uses a numeric mode and can have 4on4 in the filename.
+	if strings.EqualFold(s.gameDir, "ctf") ||
+		strings.EqualFold(s.serverMode, "ctf") {
+		return "ctf"
+	}
+	for _, name := range []string{s.demoName, s.demo.Filename()} {
 		if m := modePattern.FindStringSubmatch(name); m != nil {
 			return m[1] + "on" + m[2]
 		}
@@ -186,7 +190,7 @@ func gameMode(
 		return fmt.Sprintf("%don%d", n/2, n/2)
 	case len(r.Teams) == 2:
 		return "team"
-	case teamplay == "0":
+	case s.teamplay == "0":
 		return "ffa"
 	}
 	return "Multiplayer"

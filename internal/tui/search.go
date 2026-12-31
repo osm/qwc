@@ -76,7 +76,7 @@ func (m *Model) searchDemos(query string) tea.Cmd {
 }
 
 var demoModes = []string{"1on1", "2on2", "4on4"}
-var localModes = append([]string{"all"}, demoModes...)
+var localModes = slices.Concat([]string{"all"}, demoModes, []string{"ctf"})
 
 func (m *Model) changeMode(step int) tea.Cmd {
 	if m.active == localTab {
