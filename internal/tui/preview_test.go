@@ -84,7 +84,7 @@ func TestServerPreviewHeight(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	if p := previewText(m); !strings.Contains(p, "║   ... ") ||
+	if p := previewText(m); !strings.Contains(p, "║    ... ") ||
 		!strings.Contains(p, "P6") ||
 		strings.Contains(p, "P3") ||
 		strings.Contains(p, "9 min left") {
@@ -96,7 +96,7 @@ func TestServerPreviewHeight(t *testing.T) {
 	}
 	p := previewText(m)
 	if !strings.Contains(p, "Ada") ||
-		!strings.HasPrefix(strings.Split(p, "\n")[3], "║   ... ") {
+		!strings.HasPrefix(strings.Split(p, "\n")[3], "║    ... ") {
 		t.Fatal("last player missing from preview")
 	}
 }
@@ -186,7 +186,7 @@ func TestDemoPreviewFollowsSelection(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 44, Height: 12})
-	if preview := previewText(m); !strings.Contains(preview, "║   ... ") ||
+	if preview := previewText(m); !strings.Contains(preview, "║    ... ") ||
 		!strings.Contains(preview, "> P7") {
 		t.Fatalf("compact demo: %s", preview)
 	}

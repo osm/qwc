@@ -164,7 +164,7 @@ func TestLiveCardHeights(t *testing.T) {
 	view = ansi.Strip(Screen{List: v}.Draw(80, 24))
 	if strings.Count(view, "Last") != 1 ||
 		!strings.Contains(view, "South") ||
-		!strings.Contains(view, "│   ... ") {
+		!strings.Contains(view, "│    ... ") {
 		t.Errorf("expected a preview of the second 4on4:\n%s", view)
 	}
 }

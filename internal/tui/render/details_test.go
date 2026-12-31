@@ -42,7 +42,7 @@ func TestTwoFullRosters(t *testing.T) {
 	}
 	view := ansi.Strip(screen.Draw(80, 24))
 	if !strings.Contains(view, "schloss") ||
-		!strings.Contains(view, "│   ... ") ||
+		!strings.Contains(view, "│    ... ") ||
 		strings.Count(view, "P0") != 2 ||
 		strings.Count(view, "P1") != 1 ||
 		strings.Count(view, "P7") != 1 {
@@ -60,7 +60,7 @@ func TestTwoFullRosters(t *testing.T) {
 	}
 	lines := strings.Split(view, "\n")
 	if len(lines) != 30 || lines[14] != "" || lines[28] != "" ||
-		strings.Contains(view, "│   ... ") ||
+		strings.Contains(view, "│    ... ") ||
 		strings.Contains(lines[0], "1/2") ||
 		!strings.HasPrefix(lines[1], "╔═") ||
 		strings.Contains(view, "149:137") ||

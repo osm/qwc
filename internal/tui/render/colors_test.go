@@ -13,11 +13,11 @@ func TestLiveShirtAndPants(t *testing.T) {
 	for index := 0; index <= 16; index++ {
 		c := quake.Colors{Top: index, Bottom: 16 - index, Set: true}
 		mark := playerMark(c)
-		if ansi.StringWidth(mark) != 2 || ansi.Strip(mark) != "▀ " {
+		if ansi.StringWidth(mark) != 3 || ansi.Strip(mark) != "▀▀ " {
 			t.Errorf("wrong mark for color %d: %q", index, mark)
 		}
 	}
-	if playerMark(quake.Colors{}) != "  " {
+	if playerMark(quake.Colors{}) != "   " {
 		t.Error("an absent color is not color zero")
 	}
 
@@ -32,7 +32,7 @@ func TestLiveShirtAndPants(t *testing.T) {
 	}}
 	v := List{Servers: []quake.Server{s}}
 	view := Screen{List: v}.Draw(80, 24)
-	if !strings.Contains(view, "38;2;255;204;0;48;2;136;0;0m▀") ||
+	if !strings.Contains(view, "38;2;255;204;0;48;2;136;0;0m▀▀") ||
 		strings.Count(view, "38;2;136;136;255mred") != 1 {
 		t.Errorf("expected shirt, pants and blue labels: %q", view)
 	}

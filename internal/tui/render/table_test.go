@@ -25,18 +25,18 @@ func TestPlayerTableColumns(t *testing.T) {
 		width          int
 		labels, values string
 	}{
-		{38, "Player Map Server", "Ada dm2 North"},
-		{44, "Player Map Mode Server", "Ada dm2 4on4 North"},
+		{44, "Player Map Server", "Ada dm2 North"},
+		{50, "Player Map Mode Server", "Ada dm2 4on4 North"},
 		{
-			60, "Player Map Mode Frags Ping Server",
+			66, "Player Map Mode Frags Ping Server",
 			"Ada dm2 4on4 23 19 North",
 		},
 		{
-			74, "Player Map Mode Team Frags Ping Server",
+			76, "Player Map Mode Team Frags Ping Server",
 			"Ada dm2 4on4 blue 23 19 North",
 		},
 		{
-			102, "Player Map Game Team Frags Ping Server Slots",
+			108, "Player Map Game Team Frags Ping Server Slots",
 			"Ada dm2 4on4 ladder blue 23 19 North 0/8",
 		},
 	} {
@@ -81,7 +81,7 @@ func TestPlayerTableSelection(t *testing.T) {
 
 	p := &v.Players[v.Cursor]
 	p.Colors = quake.Colors{Top: 12, Bottom: 4, Set: true}
-	row := measureColumns(74, v.Players).row(*p, false)
+	row := measureColumns(80, v.Players).row(*p, false)
 	want := playerMark(p.Colors) + selectedPlayer.Render(ansi.Strip(row))
 	edge := highlight.Render("║")
 	if got := v.playerTable(80, 10)[4]; got != edge+" "+want+" "+edge {

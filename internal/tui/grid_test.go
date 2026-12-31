@@ -157,7 +157,7 @@ func TestDemoGridPreviewsNextRow(t *testing.T) {
 	if m.layout().Rows != 2 || strings.Contains(view, "Player 7/8") ||
 		strings.Count(view, "Sixth") != 4 ||
 		strings.Count(view, "Seventh") != 2 ||
-		strings.Count(lines[24], "│   ... ") != 2 ||
+		strings.Count(lines[24], "│    ... ") != 2 ||
 		!strings.Contains(view, "map3") ||
 		strings.Contains(view, "Last2") ||
 		strings.Count(lines[26], "Hub") != 2 || lines[27] != "" ||

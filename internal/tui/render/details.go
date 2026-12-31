@@ -71,8 +71,8 @@ func (c matchCard) lines(w, rows int) []string {
 	if c.active {
 		f = activeFrame
 	}
-	heading := c.heading(w - 6)
-	lines := f.rosterLines(w, rows, heading)
+	width := rosterTextWidth(w)
+	lines := f.rosterLines(w, rows, c.heading(width))
 	mapName := ansi.Truncate(cmp.Or(c.Map, "-"), w/2-2, "...")
 	title := gameLabel(c.Mode, c.Tag)
 	lines[0] = f.top(w, title, bold.Render(mapName))
@@ -98,13 +98,14 @@ func (c matchCard) lines(w, rows int) []string {
 			marker = start
 			start++
 		}
-		lines[marker] = f.row("  " + muted.Render(fit("...", w-6)))
+		dots := muted.Render(fit("...", width))
+		lines[marker] = f.row(blankMark + dots)
 	}
 	for row := range players {
 		i := c.roster.Top + row
 		text := strings.Repeat(" ", w-4)
 		if i < len(c.roster.Players) {
-			text = c.player(i, w-6)
+			text = c.player(i, width)
 		}
 		lines[start+row] = f.row(text)
 	}

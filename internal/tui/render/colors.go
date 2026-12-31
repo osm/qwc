@@ -32,14 +32,22 @@ var quakeColors = [...]struct{ mark, text string }{
 	{"#000000", "#909090"},
 }
 
+const colorCells = 2
+
+var (
+	colorBlock = strings.Repeat("▀", colorCells)
+	blankMark  = strings.Repeat(" ", colorCells+1)
+	cursorMark = strings.Repeat(" ", colorCells-1) + "> "
+)
+
 func playerMark(c quake.Colors) string {
 	if !c.Set {
-		return "  "
+		return blankMark
 	}
 	return lipgloss.NewStyle().
 		Foreground(lipgloss.Color(quakeColors[c.Top].mark)).
 		Background(lipgloss.Color(quakeColors[c.Bottom].mark)).
-		Render("▀") + " "
+		Render(colorBlock) + " "
 }
 
 func teamName(name string, c quake.Colors) string {

@@ -27,19 +27,19 @@ func measureColumns(width int, players []quake.ActivePlayer) playerColumns {
 	}
 	c := playerColumns{
 		name: min(name, 16), mapName: min(mapName, 12),
-		stats: width >= 60, slots: width >= 102,
+		stats: width >= 66, slots: width >= 108,
 	}
-	if width >= 44 {
+	if width >= 50 {
 		c.game = min(mode, 6)
 	}
-	if width >= 70 {
+	if width >= 76 {
 		c.team = min(team, 6)
 	}
-	if width >= 86 {
+	if width >= 92 {
 		c.name = max(c.name, 12)
 		c.game, c.team = 13, 6
 	}
-	room := width - 4 // Two gaps between the three required columns.
+	room := rosterTextWidth(width) - 4 // Gaps between name, map and server.
 	if c.game > 0 {
 		room -= c.game + 2
 	}
@@ -59,7 +59,7 @@ func measureColumns(width int, players []quake.ActivePlayer) playerColumns {
 
 func (v List) playerTable(width, rows int) []string {
 	end := min(v.Top+rows, len(v.Players))
-	cols := measureColumns(width-6, v.Players)
+	cols := measureColumns(width, v.Players)
 	header := cols.row(quake.ActivePlayer{}, true)
 	lines := activeFrame.rosterLines(width, end-v.Top, header)
 	position := fmt.Sprintf("%d/%d", v.Cursor+1, len(v.Players))
